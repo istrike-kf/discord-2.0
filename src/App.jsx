@@ -7,6 +7,7 @@ import { createGroup, inviteLink, loadGroups, newChannel, parseInvite, saveGroup
 import { levelStore } from './lib/levelStore.js'
 import { useDevices } from './lib/useDevices.js'
 import { micError } from './lib/errors.js'
+import { appOrigin, listenForLinks, nativeCall } from './lib/native.js'
 import Home from './components/Home.jsx'
 import GroupView from './components/GroupView.jsx'
 import CallView from './components/CallView.jsx'
@@ -70,6 +71,15 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
+  // Invite links tapped on the phone open inside the app
+  useEffect(() => {
+    let off = () => {}
+    listenForLinks((hash) => {
+      location.hash = hash
+    }).then((fn) => (off = fn))
+    return () => off()
+  }, [])
+
   // Invite links: save the group and open it
   useEffect(() => {
     if (route.page !== 'invite') return
@@ -118,13 +128,14 @@ export default function App() {
     setCall(null)
     setChannelId(null)
     if (c) await c.leave()
+    nativeCall.stop()
     if (releaseMic) {
       micRef.current?.close()
       micRef.current = null
     }
   }, [])
 
-  const startCall = async (roomId, password) => {
+  const startCall = async (roomId, password, title = roomId) => {
     setJoining(true)
     try {
       const mic = await getMic()
@@ -132,6 +143,7 @@ export default function App() {
       callRef.current = c
       await c.join()
       setCall(c)
+      nativeCall.start(title)
       return true
     } catch (e) {
       callRef.current = null
@@ -176,17 +188,23 @@ export default function App() {
 
   const joinChannel = async (c) => {
     if (callRef.current) await endCall(false)
-    const ok = await startCall(`${group.id}:${c.id}`, group.secret)
+    const ok = await startCall(`${group.id}:${c.id}`, group.secret, `${group.name} · ${c.name}`)
     if (ok) {
       setChannelId(c.id)
       hub?.setMe({ channel: c.id })
     }
   }
 
+  // "Desligar" button on the Android notification
+  const hangupRef = useRef(null)
+  useEffect(() => nativeCall.onHangup(() => hangupRef.current?.()), [])
+
   const leaveChannel = async () => {
     await endCall()
     hub?.setMe({ channel: null, muted: false, deafened: false, cam: false, screen: false })
   }
+
+  hangupRef.current = () => (group ? leaveChannel() : endCall())
 
   // ---------- render ----------
   const closeSettings = () => {
@@ -229,7 +247,7 @@ export default function App() {
         settings={settings}
         update={update}
         title={call.roomId}
-        link={`${location.origin}/#${encodeURIComponent(call.roomId)}`}
+        link={`${appOrigin()}/#${encodeURIComponent(call.roomId)}`}
         headerExtra={<span className="brand-dot" />}
         onLeave={endCall}
         openSettings={setSettingsTab}

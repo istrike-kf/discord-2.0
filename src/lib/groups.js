@@ -1,6 +1,8 @@
 // Groups live in each member's browser. The invite link carries everything
 // needed to join (id, secret, name, channels) inside the URL hash, which is
 // never sent to any server.
+import { appOrigin } from './native.js'
+
 const KEY = 'd2-groups-v1'
 
 const rand = (n) => {
@@ -46,7 +48,7 @@ const unb64 = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace
 
 export function inviteLink(g) {
   const payload = b64(JSON.stringify({ i: g.id, s: g.secret, n: g.name, c: g.channels }))
-  return `${location.origin}/#/convite/${payload}`
+  return `${appOrigin()}/#/convite/${payload}`
 }
 
 export function parseInvite(text) {

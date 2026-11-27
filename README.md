@@ -8,10 +8,26 @@ Chamada de voz, câmera e compartilhamento de tela entre amigos, **sem servidor 
 - O "aperto de mão" inicial usa relays públicos do Nostr, via [Trystero](https://github.com/dmotz/trystero).
 - O site é só arquivo estático: dá pra hospedar de graça na Vercel ou no GitHub Pages.
 
-## Android (e iPhone)
+## App Android
 
-Abra o site no Chrome do celular e toque em **Instalar** (ou ⋮ → "Instalar app"). Ele vira um app com ícone na tela inicial e abre em tela cheia.
-No celular dá pra falar, ligar a câmera e assistir a tela dos outros. **Compartilhar a própria tela só no PC**, porque o navegador do Android e do iPhone não permite.
+**Baixar:** https://github.com/istrike-kf/discord-2.0/releases/latest/download/discord-2.0.apk
+
+Abra o link no celular, abra o arquivo baixado e toque em **Instalar**. Se o Android pedir, permita instalar apps dessa fonte.
+
+O app é nativo (Capacitor) e:
+- mantém a chamada rodando com a tela desligada ou o app em segundo plano, com a notificação **"Em chamada"** e o botão **Desligar**;
+- tem botão de **alto-falante / fone do celular**;
+- abre direto os links de convite.
+
+Compartilhar a própria tela pelo celular ainda não é suportado; no celular dá pra assistir a tela dos outros.
+
+Cada push nesta branch roda o GitHub Actions (`.github/workflows/android.yml`): compila o APK, publica uma nova versão em **Releases** e testa a abertura do app num emulador Android 14.
+
+**Chave de assinatura:** a chave privada nunca fica no repositório. O workflow lê dos *Secrets* (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64` (o arquivo `.keystore` em base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`. Sem eles o APK sai com uma chave de depuração: instala normal, mas cada versão nova exige desinstalar a anterior, e os links de convite não abrem direto no app.
+
+Para compilar localmente: `npm run build && npx cap sync android` e depois `cd android && ./gradlew assembleRelease`.
+
+No iPhone, use o site no Safari → Compartilhar → "Adicionar à Tela de Início".
 
 ## Grupos
 

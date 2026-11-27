@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { GearIcon, LinkIcon } from './Icons.jsx'
 import { useInstall } from '../lib/useInstall.js'
+import { APK_URL, isNative } from '../lib/native.js'
 
 const WORDS = ['lula', 'jaca', 'capivara', 'tatu', 'boto', 'arara', 'mico', 'sabia', 'tucano', 'quati', 'pipoca', 'coxinha']
 const randomRoom = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}-${Math.random().toString(36).slice(2, 6)}`
@@ -25,21 +26,30 @@ export default function Home({ name, setName, groups, onOpenGroup, onCreateGroup
           </button>
         </header>
 
-        {!app.installed && (app.canPrompt || app.android) && (
+        {!isNative && app.android && (
+          <div className="install-banner">
+            <img src="/icons/icon-192.png" alt="" width="40" height="40" style={{ borderRadius: 10 }} />
+            <p>
+              <strong>App para Android</strong>
+              <br />
+              <span className="muted">Baixe o APK, abra o arquivo e toque em “Instalar”.</span>
+            </p>
+            <a className="btn primary sm" href={APK_URL}>
+              Baixar
+            </a>
+          </div>
+        )}
+        {!isNative && !app.android && !app.installed && app.canPrompt && (
           <div className="install-banner">
             <img src="/icons/icon-192.png" alt="" width="40" height="40" style={{ borderRadius: 10 }} />
             <p>
               <strong>Instale o app</strong>
               <br />
-              <span className="muted">
-                {app.canPrompt ? 'Fica na tela inicial e abre em tela cheia.' : 'No Chrome, toque em ⋮ e depois em “Instalar app” ou “Adicionar à tela inicial”.'}
-              </span>
+              <span className="muted">Fica no seu computador e abre numa janela própria.</span>
             </p>
-            {app.canPrompt && (
-              <button className="btn primary sm" onClick={app.install}>
-                Instalar
-              </button>
-            )}
+            <button className="btn primary sm" onClick={app.install}>
+              Instalar
+            </button>
           </div>
         )}
 

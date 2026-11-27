@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { micError } from '../lib/errors.js'
 import { SURFACE_LABEL, supported } from '../lib/media.js'
+import { isNative, nativeCall } from '../lib/native.js'
 import ScreenOptions from './ScreenOptions.jsx'
 import { RemoteAudio, Video } from './Media.jsx'
 import {
@@ -13,6 +14,7 @@ export default function CallView({ call, settings, update, title, link, linkLabe
   const { self, peers } = snap
   const [focus, setFocus] = useState(null)
   const [goLive, setGoLive] = useState(false)
+  const [speaker, setSpeaker] = useState(true)
   const seenScreens = useRef(new Set())
 
   const tiles = useMemo(() => {
@@ -139,6 +141,18 @@ export default function CallView({ call, settings, update, title, link, linkLabe
           label={self.screen ? 'Parar de compartilhar' : 'Compartilhar tela'}
           icon={self.screen ? <ScreenOffIcon /> : <ScreenIcon />}
         />}
+        {isNative && (
+          <CtrlBtn
+            on
+            accent={speaker}
+            onClick={async () => {
+              const r = await nativeCall.setSpeaker(!speaker)
+              setSpeaker(r ? r.speaker : !speaker)
+            }}
+            label={speaker ? 'Usar o fone do celular' : 'Usar o alto-falante'}
+            icon={<VolumeIcon />}
+          />
+        )}
         <CtrlBtn on onClick={() => openSettings('voz')} label="Configurações" icon={<GearIcon />} />
         <button className="ctrl leave" onClick={onLeave} title="Sair da chamada" aria-label="Sair da chamada">
           <PhoneOffIcon />

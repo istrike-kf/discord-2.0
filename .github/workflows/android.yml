@@ -1,0 +1,126 @@
+name: App Android
+
+on:
+  push:
+    branches: [kevin_is_dev/dreamy-volta-cpwfv0, main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Gerar APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Compilar o app web e copiar para o Android
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      # The private signing key lives only in the repository secrets
+      - name: Preparar chave de assinatura
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            {
+              echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore"
+              echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+              echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sem a chave nos Secrets: o APK sai com chave de depuração (atualizar exige reinstalar)."
+          fi
+
+      - name: Compilar e assinar o APK
+        working-directory: android
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../discord-2.0.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: discord-2.0.apk
+
+      - name: Publicar para download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v1.0.${{ github.run_number }}
+          name: Discord 2.0 para Android (1.0.${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: discord-2.0.apk
+          body: |
+            Baixe o **discord-2.0.apk** abaixo pelo celular, abra o arquivo e toque em **Instalar**.
+            Se o Android pedir, permita instalar apps desta fonte.
+
+  smoke-test:
+    name: Testar no emulador
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+
+      - name: Instalar e abrir o app no Android 14
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r -g discord-2.0.apk
+            adb logcat -c
+            adb shell am start -n app.discord2.istrike/.MainActivity
+            sleep 30
+            adb exec-out screencap -p > tela.png
+            adb logcat -d > logcat.txt
+            adb shell pidof app.discord2.istrike || (echo "O app fechou sozinho"; grep -A20 "FATAL EXCEPTION" logcat.txt; exit 1)
+            ! grep -q "FATAL EXCEPTION" logcat.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: teste-emulador
+          path: |
+            tela.png
+            logcat.txt

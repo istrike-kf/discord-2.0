@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Discord 2.0</string>
+    <string name="title_activity_main">Discord 2.0</string>
+    <string name="package_name">app.discord2.istrike</string>
+    <string name="custom_url_scheme">app.discord2.istrike</string>
+</resources>
