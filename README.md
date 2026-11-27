@@ -6,6 +6,14 @@ Chamada de voz, câmera e compartilhamento de tela entre amigos, **sem servidor 
 - O "aperto de mão" inicial usa relays públicos do Nostr, via [Trystero](https://github.com/dmotz/trystero).
 - O site é só arquivo estático: dá pra hospedar de graça na Vercel ou no GitHub Pages.
 
+## Grupos
+
+- **Criar grupo**: dá um nome e ele já vem com os canais de voz "Geral" e "Jogos".
+- **Convidar**: o botão "Convidar amigos" copia um link. Quem abrir entra no grupo e ele fica salvo no navegador.
+- **Canais**: dá pra criar e apagar canais de voz. Todo mundo que está online vê a mudança.
+- **Presença**: mostra quem está online, em qual canal, quem está mutado e quem está "AO VIVO".
+- **Privacidade**: o convite carrega uma chave secreta que criptografa a sinalização. Sem o link, ninguém entra.
+
 ## Rodar
 
 ```bash

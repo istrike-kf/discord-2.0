@@ -1,7 +1,7 @@
 import { joinRoom } from 'trystero'
 import { LevelWatcher, camConstraints, displayMediaOptions, screenVideoConstraints } from './media.js'
 
-const APP_ID = 'discord-2.0.istrike-kf.app'
+import { APP_ID } from './config.js'
 const SPEAKING_DB = -48
 
 /**

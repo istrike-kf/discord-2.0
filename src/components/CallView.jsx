@@ -8,7 +8,7 @@ import {
   MicIcon, MicOffIcon, PhoneOffIcon, ScreenIcon, ScreenOffIcon, VolumeIcon, XIcon,
 } from './Icons.jsx'
 
-export default function CallView({ call, settings, update, roomId, onLeave, openSettings, notify }) {
+export default function CallView({ call, settings, update, title, link, linkLabel = 'Copiar link', headerExtra, onLeave, openSettings, notify }) {
   const snap = useSyncExternalStore(call.subscribe, call.getSnapshot)
   const { self, peers } = snap
   const [focus, setFocus] = useState(null)
@@ -44,7 +44,7 @@ export default function CallView({ call, settings, update, roomId, onLeave, open
   const others = tiles.filter((t) => t.key !== focus)
 
   const copyLink = async () => {
-    const url = `${location.origin}${location.pathname}#${encodeURIComponent(roomId)}`
+    const url = link
     try {
       await navigator.clipboard.writeText(url)
       notify('Link copiado! Manda pros seus amigos.')
@@ -73,19 +73,19 @@ export default function CallView({ call, settings, update, roomId, onLeave, open
 
   const status =
     peers.length === 0
-      ? 'Esperando alguém entrar. Copie o link e mande pra galera.'
+      ? 'Esperando alguém entrar no canal.'
       : `${peers.length + 1} pessoas na chamada`
 
   return (
     <div className="call">
       <header className="call-head">
         <div className="room-name">
-          <span className="brand-dot" />
-          <strong>{roomId}</strong>
+          {headerExtra}
+          <strong>{title}</strong>
           <span className="muted small">{status}</span>
         </div>
         <button className="btn ghost sm" onClick={copyLink}>
-          <LinkIcon /> Copiar link
+          <LinkIcon /> {linkLabel}
         </button>
       </header>
 
