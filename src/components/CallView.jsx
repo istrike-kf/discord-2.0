@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { micError } from '../lib/errors.js'
-import { SURFACE_LABEL } from '../lib/media.js'
+import { SURFACE_LABEL, supported } from '../lib/media.js'
 import ScreenOptions from './ScreenOptions.jsx'
 import { RemoteAudio, Video } from './Media.jsx'
 import {
@@ -39,6 +39,22 @@ export default function CallView({ call, settings, update, title, link, linkLabe
     for (const k of seenScreens.current) if (!tiles.some((t) => t.key === k)) seenScreens.current.delete(k)
     if (focus && !tiles.some((t) => t.key === focus)) setFocus(null)
   }, [tiles, focus])
+
+  // Keep the phone/PC screen awake while in a call
+  useEffect(() => {
+    let lock = null
+    const take = () => {
+      if (document.visibilityState === 'visible' && navigator.wakeLock) {
+        navigator.wakeLock.request('screen').then((l) => (lock = l)).catch(() => {})
+      }
+    }
+    take()
+    document.addEventListener('visibilitychange', take)
+    return () => {
+      document.removeEventListener('visibilitychange', take)
+      lock?.release().catch(() => {})
+    }
+  }, [])
 
   const focused = tiles.find((t) => t.key === focus)
   const others = tiles.filter((t) => t.key !== focus)
@@ -116,13 +132,13 @@ export default function CallView({ call, settings, update, title, link, linkLabe
         <CtrlBtn on={!self.muted && !self.deafened} onClick={() => call.setMuted(!self.muted)} label={self.muted ? 'Ativar microfone' : 'Silenciar'} icon={self.muted || self.deafened ? <MicOffIcon /> : <MicIcon />} />
         <CtrlBtn on={!self.deafened} onClick={() => call.setDeafened(!self.deafened)} label={self.deafened ? 'Voltar a ouvir' : 'Ensurdecer'} icon={self.deafened ? <HeadOffIcon /> : <HeadIcon />} />
         <CtrlBtn on accent={!!self.cam} onClick={toggleCam} label={self.cam ? 'Desligar câmera' : 'Ligar câmera'} icon={self.cam ? <CamIcon /> : <CamOffIcon />} />
-        <CtrlBtn
+        {supported.screen && <CtrlBtn
           on
           accent={!!self.screen}
           onClick={() => (self.screen ? call.stopScreen() : setGoLive(true))}
           label={self.screen ? 'Parar de compartilhar' : 'Compartilhar tela'}
           icon={self.screen ? <ScreenOffIcon /> : <ScreenIcon />}
-        />
+        />}
         <CtrlBtn on onClick={() => openSettings('voz')} label="Configurações" icon={<GearIcon />} />
         <button className="ctrl leave" onClick={onLeave} title="Sair da chamada" aria-label="Sair da chamada">
           <PhoneOffIcon />

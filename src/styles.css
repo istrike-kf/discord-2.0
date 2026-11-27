@@ -272,3 +272,9 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
   .ctrl { width: 46px; height: 46px; border-radius: 14px; }
   .ctrl.leave { width: 56px; }
 }
+
+.banner.flat { margin: 0; }
+.install-banner { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.install-banner p { margin: 0; flex: 1; font-size: 14px; }
+.strip .tile-tools .vol { display: none; }
+@media (hover: none) { .grid .tile:not(.screen) .tile-tools .vol input { width: 64px; } }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { GearIcon, LinkIcon } from './Icons.jsx'
+import { useInstall } from '../lib/useInstall.js'
 
 const WORDS = ['lula', 'jaca', 'capivara', 'tatu', 'boto', 'arara', 'mico', 'sabia', 'tucano', 'quati', 'pipoca', 'coxinha']
 const randomRoom = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}-${Math.random().toString(36).slice(2, 6)}`
@@ -11,6 +12,7 @@ export default function Home({ name, setName, groups, onOpenGroup, onCreateGroup
   const [password, setPassword] = useState('')
   const [quick, setQuick] = useState(!!initialRoom)
   const needName = !name.trim()
+  const app = useInstall()
 
   return (
     <main className="home">
@@ -22,6 +24,24 @@ export default function Home({ name, setName, groups, onOpenGroup, onCreateGroup
             <GearIcon /> Áudio e vídeo
           </button>
         </header>
+
+        {!app.installed && (app.canPrompt || app.android) && (
+          <div className="install-banner">
+            <img src="/icons/icon-192.png" alt="" width="40" height="40" style={{ borderRadius: 10 }} />
+            <p>
+              <strong>Instale o app</strong>
+              <br />
+              <span className="muted">
+                {app.canPrompt ? 'Fica na tela inicial e abre em tela cheia.' : 'No Chrome, toque em ⋮ e depois em “Instalar app” ou “Adicionar à tela inicial”.'}
+              </span>
+            </p>
+            {app.canPrompt && (
+              <button className="btn primary sm" onClick={app.install}>
+                Instalar
+              </button>
+            )}
+          </div>
+        )}
 
         <section className="card pad stack">
           <label className="field">

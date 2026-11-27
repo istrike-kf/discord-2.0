@@ -44,6 +44,9 @@ export default function SettingsModal({ tab, setTab, settings, update, devices, 
           {tab === 'tela' && (
             <>
               <h3>Compartilhar tela</h3>
+              {!supported.screen && (
+                <div className="banner flat">Este aparelho não permite compartilhar a tela pelo navegador (é o caso do Android e do iPhone). Você ainda pode assistir a tela dos outros. Para transmitir, use o PC.</div>
+              )}
               <ScreenOptions settings={settings} update={update} info={snap?.self.screenInfo} />
             </>
           )}

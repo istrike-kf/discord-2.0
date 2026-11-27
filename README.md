@@ -8,6 +8,11 @@ Chamada de voz, câmera e compartilhamento de tela entre amigos, **sem servidor 
 - O "aperto de mão" inicial usa relays públicos do Nostr, via [Trystero](https://github.com/dmotz/trystero).
 - O site é só arquivo estático: dá pra hospedar de graça na Vercel ou no GitHub Pages.
 
+## Android (e iPhone)
+
+Abra o site no Chrome do celular e toque em **Instalar** (ou ⋮ → "Instalar app"). Ele vira um app com ícone na tela inicial e abre em tela cheia.
+No celular dá pra falar, ligar a câmera e assistir a tela dos outros. **Compartilhar a própria tela só no PC**, porque o navegador do Android e do iPhone não permite.
+
 ## Grupos
 
 - **Criar grupo**: dá um nome e ele já vem com os canais de voz "Geral" e "Jogos".
