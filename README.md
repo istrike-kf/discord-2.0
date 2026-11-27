@@ -1,5 +1,7 @@
 # Discord 2.0
 
+**No ar:** https://discord-2-0-livid.vercel.app
+
 Chamada de voz, câmera e compartilhamento de tela entre amigos, **sem servidor próprio**.
 
 - O áudio e o vídeo vão **direto de um PC pro outro** (WebRTC, criptografado).
