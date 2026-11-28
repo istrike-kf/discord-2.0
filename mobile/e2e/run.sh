@@ -6,7 +6,7 @@ source ./adb-ui.sh
 PKG=app.discord2.istrike
 mkdir -p shots
 
-adb install -r -g ../../discord-2.0.apk
+adb install -r -g ../../discord-2.0-emulador.apk
 adb logcat -c
 (node web-peer.cjs > web-peer.log 2>&1 &)
 

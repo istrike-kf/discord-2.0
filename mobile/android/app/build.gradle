@@ -86,6 +86,23 @@ android {
         versionCode Integer.parseInt(System.getenv("APP_VERSION_CODE") ?: "1")
         versionName System.getenv("APP_VERSION_NAME") ?: "2.0"
     }
+    // Compress native libraries inside the APK: smaller download
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+
+    // One APK per CPU type instead of one huge universal APK (~4x smaller downloads)
+    splits {
+        abi {
+            enable true
+            reset()
+            include "arm64-v8a", "armeabi-v7a", "x86_64"
+            universalApk false
+        }
+    }
+
     signingConfigs {
         release {
             // The private key comes from the environment (CI secrets); it is never committed
@@ -121,5 +138,14 @@ dependencies {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation jscFlavor
+    }
+}
+
+// Each CPU type needs a distinct versionCode so updates install cleanly
+def abiCodes = ["armeabi-v7a": 1, "arm64-v8a": 2, "x86_64": 3]
+android.applicationVariants.all { variant ->
+    variant.outputs.each { output ->
+        def abi = output.getFilter(com.android.build.OutputFile.ABI)
+        if (abi != null) output.versionCodeOverride = variant.versionCode * 10 + abiCodes.get(abi)
     }
 }
