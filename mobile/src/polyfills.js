@@ -1,7 +1,7 @@
 // Runs before anything else: gives Hermes the browser APIs the P2P library expects.
 import 'react-native-get-random-values'
 import 'fast-text-encoding'
-import { NativeModules } from 'react-native'
+import { AppState, NativeModules } from 'react-native'
 import { registerGlobals } from 'react-native-webrtc'
 import { subtle, setPbkdf2 } from './lib/subtle'
 
@@ -62,4 +62,29 @@ if (!Promise.withResolvers) {
     })
     return { promise, resolve, reject }
   }
+}
+
+// React Native defines `window`, so the P2P library thinks it is in a browser and
+// calls the global addEventListener (for 'online', 'beforeunload'…). Provide it.
+if (typeof global.addEventListener !== 'function') {
+  const listeners = new Map()
+  global.addEventListener = (type, fn, opts) => {
+    if (typeof fn !== 'function') return
+    if (!listeners.has(type)) listeners.set(type, new Set())
+    listeners.get(type).add(fn)
+    opts?.signal?.addEventListener?.('abort', () => listeners.get(type)?.delete(fn), { once: true })
+  }
+  global.removeEventListener = (type, fn) => listeners.get(type)?.delete(fn)
+  global.dispatchEvent = (event) => {
+    for (const fn of listeners.get(event.type) || []) {
+      try {
+        fn(event)
+      } catch {}
+    }
+    return true
+  }
+  // Coming back from the background: tell the library to reconnect its relays
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') global.dispatchEvent(new global.Event('online'))
+  })
 }
