@@ -254,6 +254,13 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .rail-btn:hover .rail-pill { height: 20px; }
 .rail-btn.on .rail-pill { height: 40px; }
 .rail-voice { position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%; background: var(--green); border: 3px solid var(--bg-3); }
+.rail-tip { position: fixed; left: 80px; transform: translateY(-50%); z-index: 50; pointer-events: none; padding: 7px 12px; border-radius: 6px; background: #060608; color: var(--text); font-weight: 700; font-size: 14px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.45); animation: tip-in .1s ease-out; }
+.rail-tip::before { content: ''; position: absolute; left: -5px; top: 50%; margin-top: -5px; border: 5px solid transparent; border-left: 0; border-right-color: #060608; }
+@keyframes tip-in { from { opacity: 0; transform: translate(-4px, -50%); } }
+.section-toggle { display: flex; align-items: center; gap: 2px; border: 0; background: none; padding: 0; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.section-toggle:hover { color: var(--text); }
+.section-toggle svg { transform: rotate(-90deg); transition: transform .15s; }
+.section-toggle.open svg { transform: none; }
 .rail-sep { width: 32px; height: 2px; border-radius: 2px; background: var(--line); flex: none; }
 
 .channels { background: var(--bg-2); display: flex; flex-direction: column; min-height: 0; }
@@ -401,3 +408,13 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .profile-edit-avatar .av-dot { border-color: var(--panel); }
 .textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-2); outline: none; resize: vertical; font: inherit; color: var(--text); }
 .status-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+
+/* ---------- desktop polish ---------- */
+.msg { transition: background .08s; }
+.msg-del { position: absolute; right: 16px; top: -14px; z-index: 2; padding: 6px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+.msg.grouped .msg-del { top: -10px; }
+.channel-row { transition: background .1s, color .1s; }
+.channel-row.on::before { content: none; }
+.composer { border-radius: 12px; }
+.main-head { box-shadow: 0 1px 0 rgba(0,0,0,.25); border-bottom-color: transparent; }
+.group-head { box-shadow: 0 1px 0 rgba(0,0,0,.3); border-bottom-color: transparent; }

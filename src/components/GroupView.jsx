@@ -23,6 +23,14 @@ export default function GroupView(props) {
   const [adding, setAdding] = useState(null) // 'text' | 'voice' | null
   const [newName, setNewName] = useState('')
   const [menu, setMenu] = useState(false)
+  const [fold, setFold] = useState({})
+  const [tip, setTip] = useState(null)
+  const railTip = (e) => {
+    const b = e.target.closest('[data-tip]')
+    if (!b) return setTip(null)
+    const r = b.getBoundingClientRect()
+    setTip({ text: b.dataset.tip, y: r.top + r.height / 2 })
+  }
   const [profile, setProfile] = useState(null)
 
   const channels = snap.channels
@@ -102,19 +110,20 @@ export default function GroupView(props) {
   return (
     <div className={`shell ${drawer ? 'drawer-open' : ''} ${showMembers ? 'with-members' : ''}`}>
       {/* ---------- groups rail ---------- */}
-      <nav className="rail" aria-label="Grupos">
-        <button className="rail-btn rail-home" onClick={onHome} title="Início" aria-label="Início">
+      <nav className="rail" aria-label="Grupos" onMouseOver={railTip} onMouseLeave={() => setTip(null)} onScroll={() => setTip(null)}>
+        {tip && <div className="rail-tip" style={{ top: tip.y }}>{tip.text}</div>}
+        <button className="rail-btn rail-home" onClick={onHome} data-tip="Início" aria-label="Início">
           <HomeIcon />
         </button>
         <div className="rail-sep" />
         {groups.map((g) => (
-          <button key={g.id} className={`rail-btn ${g.id === group.id ? 'on' : ''}`} onClick={() => onOpenGroup(g)} title={g.name} aria-label={g.name} style={{ '--hue': hue(g.name) }}>
+          <button key={g.id} className={`rail-btn ${g.id === group.id ? 'on' : ''}`} onClick={() => onOpenGroup(g)} data-tip={g.name} aria-label={g.name} style={{ '--hue': hue(g.name) }}>
             <span className="rail-pill" />
             {g.name.charAt(0).toUpperCase()}
             {voice?.gid === g.id && <span className="rail-voice" title="Você está numa chamada aqui" />}
           </button>
         ))}
-        <button className="rail-btn add" onClick={onHome} title="Criar ou entrar num grupo" aria-label="Criar ou entrar num grupo">
+        <button className="rail-btn add" onClick={onHome} data-tip="Criar ou entrar num grupo" aria-label="Criar ou entrar num grupo">
           <PlusIcon />
         </button>
       </nav>
@@ -145,15 +154,15 @@ export default function GroupView(props) {
         </div>
 
         <div className="channel-scroll">
-          <Section title="Canais de texto" onAdd={() => setAdding('text')} />
+          <Section title="Canais de texto" open={!fold.text} onToggle={() => setFold({ ...fold, text: !fold.text })} onAdd={() => setAdding('text')} />
           {adding === 'text' && <NewChannel kind="text" value={newName} onChange={setNewName} onSubmit={submitChannel} onCancel={() => setAdding(null)} />}
-          {text.map((c) => (
+          {!fold.text && text.map((c) => (
             <ChannelRow key={c.id} c={c} on={view?.id === c.id} unread={snap.unread[c.id]} icon={<HashIcon width="18" height="18" />} onClick={() => onSelect(c)} canDelete={text.length > 1} onDelete={() => onRemoveChannel(c.id)} onRename={() => renameChannel(c)} />
           ))}
 
-          <Section title="Canais de voz" onAdd={() => setAdding('voice')} />
+          <Section title="Canais de voz" open={!fold.voice} onToggle={() => setFold({ ...fold, voice: !fold.voice })} onAdd={() => setAdding('voice')} />
           {adding === 'voice' && <NewChannel kind="voice" value={newName} onChange={setNewName} onSubmit={submitChannel} onCancel={() => setAdding(null)} />}
-          {voiceChannels.map((c) => {
+          {!fold.voice && voiceChannels.map((c) => {
             const inside = snap.members.filter((m) => m.channel === c.id)
             return (
               <div key={c.id}>
@@ -276,10 +285,13 @@ export default function GroupView(props) {
   )
 }
 
-function Section({ title, onAdd }) {
+function Section({ title, open, onToggle, onAdd }) {
   return (
     <div className="section-label">
-      <span>{title}</span>
+      <button className={`section-toggle ${open ? 'open' : ''}`} onClick={onToggle} aria-expanded={open}>
+        <ChevronIcon width="12" height="12" />
+        {title}
+      </button>
       <button className="icon-btn plain tiny" onClick={onAdd} aria-label={`Criar ${title.toLowerCase()}`} title="Criar canal">
         <PlusIcon width="16" height="16" />
       </button>

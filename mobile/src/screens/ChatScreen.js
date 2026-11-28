@@ -3,9 +3,9 @@ import { Alert, AppState, FlatList, KeyboardAvoidingView, Linking, Pressable, Te
 import { useHeaderHeight } from '@react-navigation/elements'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import ProfileSheet from '../ui/ProfileSheet'
-import { SendHorizontal } from 'lucide-react-native'
+import { Hash, SendHorizontal, Users } from 'lucide-react-native'
 import { store, useLive } from '../lib/store'
-import { C, nameColor } from '../ui/theme'
+import { C, nameText } from '../ui/theme'
 import { Avatar, s } from '../ui/kit'
 import VoiceBar from '../ui/VoiceBar'
 
@@ -48,8 +48,25 @@ export default function ChatScreen({ navigation, route }) {
   const typing = snap?.typing[chId] || []
 
   useLayoutEffect(() => {
-    navigation.setOptions({ title: channel ? `# ${channel.name}` : 'Chat' })
-  }, [navigation, channel])
+    navigation.setOptions({
+      headerStyle: { backgroundColor: C.bg },
+      headerShadowVisible: false,
+      headerTitle: () => (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Hash color={C.muted} size={20} />
+          <Text style={{ color: C.text, fontSize: 17, fontWeight: '800' }} numberOfLines={1}>
+            {channel ? channel.name : 'Chat'}
+          </Text>
+        </View>
+      ),
+      headerRight: () => (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 30, borderRadius: 15, backgroundColor: C.panel }}>
+          <Users color={C.sub} size={16} />
+          <Text style={{ color: C.sub, fontWeight: '700', fontSize: 13 }}>{snap?.members.length || 0}</Text>
+        </View>
+      ),
+    })
+  }, [navigation, channel, snap?.members.length])
 
   // Mark as read while visible
   useEffect(() => {
@@ -126,7 +143,7 @@ export default function ChatScreen({ navigation, route }) {
               <View style={{ flex: 1 }}>
                 {!grouped && (
                   <Text style={{ marginBottom: 2 }}>
-                    <Text onPress={() => openProfile(m)} style={{ color: nameColor(m.name).replace('45%)', '72%)'), fontWeight: '700', fontSize: 15 }}>{m.name}</Text>
+                    <Text onPress={() => openProfile(m)} style={{ color: nameText(m.name), fontWeight: '700', fontSize: 15 }}>{m.name}</Text>
                     <Text style={{ color: C.muted, fontSize: 12 }}>  {time(m.ts)}</Text>
                   </Text>
                 )}
@@ -140,6 +157,9 @@ export default function ChatScreen({ navigation, route }) {
         ListFooterComponent={
           channel ? (
             <View style={{ padding: 16, gap: 6 }}>
+              <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: C.panel2, alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
+                <Hash color={C.text} size={34} />
+              </View>
               <Text style={{ color: C.text, fontSize: 24, fontWeight: '800' }}>Bem-vindo a #{channel.name}!</Text>
               <Text style={{ color: C.muted }}>As mensagens vão direto entre vocês e ficam guardadas no aparelho de cada um.</Text>
             </View>

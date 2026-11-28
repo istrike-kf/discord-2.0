@@ -25,7 +25,7 @@ if wait_for 'resposta_do_site' 180; then echo ok > e2e-chatback.txt; else echo f
 shot shots/4-chat.png
 adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2
 
-tap '^Geral$' && sleep 25; shot shots/5-chamada.png
+tap '^Geral$' && sleep 2 && tap 'Entrar na voz' && sleep 25; shot shots/5-chamada.png
 
 # the site shares its screen: stage, full screen, landscape
 if wait_for 'AO VIVO' 240; then echo ok > e2e-screen.txt; else echo fail > e2e-screen.txt; fi
