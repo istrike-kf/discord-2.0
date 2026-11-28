@@ -153,19 +153,26 @@ export class GroupHub {
   }
 
   addMessages(list) {
+    // Always build new arrays: screens only re-render when the data is a new object
+    const next = { ...this.messages }
+    const touched = new Set()
     let added = false
     for (const m of list) {
-      const arr = this.messages[m.ch] || (this.messages[m.ch] = [])
+      if (!touched.has(m.ch)) {
+        next[m.ch] = [...(next[m.ch] || [])]
+        touched.add(m.ch)
+      }
+      const arr = next[m.ch]
       if (arr.some((x) => x.id === m.id)) continue
       arr.push({ id: m.id, ch: m.ch, did: String(m.did || ''), name: String(m.name || '?').slice(0, 40), text: m.text, ts: Math.min(m.ts, Date.now() + 60000) })
       added = true
     }
     if (!added) return false
-    for (const ch of Object.keys(this.messages)) {
-      this.messages[ch].sort((a, b) => a.ts - b.ts)
-      if (this.messages[ch].length > MAX_PER_CHANNEL) this.messages[ch] = this.messages[ch].slice(-MAX_PER_CHANNEL)
+    for (const ch of touched) {
+      next[ch].sort((a, b) => a.ts - b.ts)
+      if (next[ch].length > MAX_PER_CHANNEL) next[ch] = next[ch].slice(-MAX_PER_CHANNEL)
     }
-    this.messages = { ...this.messages }
+    this.messages = next
     save(chatKey(this.group.id), this.messages)
     this.emit()
     return true

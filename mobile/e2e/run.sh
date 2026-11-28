@@ -21,7 +21,8 @@ wait_for 'Canais de voz|CANAIS DE VOZ' 60; sleep 20; shot shots/3-grupo.png
 
 tap '^geral$' && wait_for 'Conversar em' 30
 tap 'EditText' && typetext 'oi_do_android' && sleep 1 && tap 'Enviar'
-wait_for 'resposta_do_site' 150; shot shots/4-chat.png
+if wait_for 'resposta_do_site' 180; then echo ok > e2e-chatback.txt; else echo fail > e2e-chatback.txt; fi
+shot shots/4-chat.png
 adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2
 
 tap '^Geral$' && sleep 25; shot shots/5-chamada.png
@@ -32,7 +33,7 @@ adb logcat -d -s ReactNativeJS | grep -v 'rn-webrtc:pc' > shots/app-log.txt
 
 cat web-peer.log
 fail=0
-for k in online chat voice; do
+for k in online chat chatback voice; do
   r=$(cat e2e-$k.txt 2>/dev/null || echo fail); echo "$k: $r"; [ "$r" = ok ] || fail=1
 done
 adb shell pidof $PKG >/dev/null || { echo "O app fechou sozinho"; fail=1; }
