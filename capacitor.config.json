@@ -1,8 +1,0 @@
-{
-  "appId": "app.discord2.istrike",
-  "appName": "Discord 2.0",
-  "webDir": "dist",
-  "android": {
-    "backgroundColor": "#0e0f13"
-  }
-}
