@@ -8,24 +8,27 @@ Chamada de voz, câmera e compartilhamento de tela entre amigos, **sem servidor 
 - O "aperto de mão" inicial usa relays públicos do Nostr, via [Trystero](https://github.com/dmotz/trystero).
 - O site é só arquivo estático: dá pra hospedar de graça na Vercel ou no GitHub Pages.
 
-## App Android
+## App Android (nativo)
 
 **Baixar:** https://github.com/istrike-kf/discord-2.0/releases/latest/download/discord-2.0.apk
+(celulares bem antigos, 32 bits: `discord-2.0-celular-antigo.apk` na mesma página de Releases)
 
-Abra o link no celular, abra o arquivo baixado e toque em **Instalar**. Se o Android pedir, permita instalar apps dessa fonte.
+Abra o link no celular, abra o arquivo baixado e toque em **Instalar**. Se você tinha a versão antiga (1.x, que era o site dentro de um app), desinstale ela antes.
 
-O app é nativo (Capacitor) e:
-- mantém a chamada rodando com a tela desligada ou o app em segundo plano, com a notificação **"Em chamada"** e o botão **Desligar**;
-- tem botão de **alto-falante / fone do celular**;
-- abre direto os links de convite.
+O app fica em `mobile/` e é nativo: React Native com telas do Android e **WebRTC nativo** para voz, câmera (frontal/traseira) e **compartilhamento de tela**. Tem alto-falante/fone, notificação "Em chamada" com botão **Desligar**, e a chamada continua com a tela desligada.
 
-Compartilhar a própria tela pelo celular ainda não é suportado; no celular dá pra assistir a tela dos outros.
+Ele fala o mesmo protocolo do site (Trystero), então celular e PC ficam nos mesmos grupos, chats e chamadas:
+- O Android não tem a criptografia do navegador (`crypto.subtle`), então o app usa uma versão em JavaScript puro (`mobile/src/lib/subtle.js`, com bibliotecas @noble) e calcula o PBKDF2 em Kotlin (`D2CryptoModule.kt`).
+- Polyfills para o Hermes ficam em `mobile/src/polyfills.js`.
 
-Cada push nesta branch roda o GitHub Actions (`.github/workflows/android.yml`): compila o APK, publica uma nova versão em **Releases** e testa a abertura do app num emulador Android 14.
+Cada push roda o GitHub Actions (`.github/workflows/android.yml`):
+1. compila os APKs (um por tipo de processador);
+2. abre o app num emulador Android 14 e testa contra o site de verdade: entrar pelo convite, ficar online, chat nos dois sentidos e chamada de voz;
+3. só se passar, publica em **Releases**.
 
-**Chave de assinatura:** a chave privada nunca fica no repositório. O workflow lê dos *Secrets* (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64` (o arquivo `.keystore` em base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`. Sem eles o APK sai com uma chave de depuração: instala normal, mas cada versão nova exige desinstalar a anterior, e os links de convite não abrem direto no app.
+**Chave de assinatura:** a chave privada nunca fica no repositório. O workflow lê dos *Secrets* (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`. Sem eles o APK sai com uma chave de depuração: instala normal, mas cada versão nova exige desinstalar a anterior.
 
-Para compilar localmente: `npm run build && npx cap sync android` e depois `cd android && ./gradlew assembleRelease`.
+Compilar localmente: `cd mobile && npm install && cd android && ./gradlew assembleRelease`.
 
 No iPhone, use o site no Safari → Compartilhar → "Adicionar à Tela de Início".
 
