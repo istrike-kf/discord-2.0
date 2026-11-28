@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
-import { Alert, AppState, FlatList, Linking, Pressable, Text, TextInput, View } from 'react-native'
+import { Alert, AppState, FlatList, KeyboardAvoidingView, Linking, Pressable, Text, TextInput, View } from 'react-native'
+import { useHeaderHeight } from '@react-navigation/elements'
 import { SendHorizontal } from 'lucide-react-native'
 import { store, useLive } from '../lib/store'
 import { C, nameColor } from '../ui/theme'
@@ -31,6 +32,7 @@ export default function ChatScreen({ navigation, route }) {
   const [hub, setHub] = useState(null)
   const snap = useLive(hub)
   const [text, setText] = useState('')
+  const headerHeight = useHeaderHeight()
 
   useEffect(() => {
     setHub(store.acquireHub(gid))
@@ -81,10 +83,13 @@ export default function ChatScreen({ navigation, route }) {
       { text: 'Apagar', style: 'destructive', onPress: () => hub.deleteMessage(chId, m.id) },
     ])
 
+  // The app draws edge-to-edge, so the keyboard would cover the message box:
+  // push the content up by the keyboard height
   return (
-    <View style={s.screen}>
+    <KeyboardAvoidingView style={s.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
       <FlatList
         inverted
+        keyboardShouldPersistTaps="handled"
         data={rows}
         keyExtractor={(r) => r.m.id}
         contentContainerStyle={{ paddingVertical: 12 }}
@@ -147,6 +152,6 @@ export default function ChatScreen({ navigation, route }) {
         </Pressable>
       </View>
       <VoiceBar navigation={navigation} />
-    </View>
+    </KeyboardAvoidingView>
   )
 }

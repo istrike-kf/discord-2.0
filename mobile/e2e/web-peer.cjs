@@ -1,10 +1,12 @@
 // Browser side of the end-to-end test: uses the real website and talks to the phone.
 const { chromium } = require('playwright')
 const fs = require('fs')
+// The emulator sits behind a virtual NAT and cannot resolve Chrome's private
+// mDNS addresses, so in this test Chrome shows its real IP. Real phones are fine.
 const URL = process.env.SITE_URL || 'https://discord-2-0-livid.vercel.app/'
 const out = (k, v) => fs.writeFileSync(`e2e-${k}.txt`, String(v))
 ;(async () => {
-  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] })
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--disable-features=WebRtcHideLocalIpsWithMdns'] })
   const p = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
   await p.goto(URL)
   await p.fill('input[placeholder="Como os outros vão te ver"]', 'Site')
