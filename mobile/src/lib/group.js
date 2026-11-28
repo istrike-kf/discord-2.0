@@ -147,6 +147,14 @@ export class GroupHub {
       const recent = Object.values(this.messages).flatMap((list) => list.slice(-SYNC_COUNT))
       if (recent.length) this.syncAction.send(recent, { target: peerId }).catch(() => {})
     })
+    // Bad connections drop messages: every so often, resend the last few minutes.
+    // Receivers ignore what they already have (same id).
+    this.resync = setInterval(() => {
+      if (!Object.keys(this.room.getPeers()).length) return
+      const since = Date.now() - 10 * 60 * 1000
+      const fresh = Object.values(this.messages).flatMap((list) => list.filter((m) => m.ts > since).slice(-30))
+      if (fresh.length) this.syncAction.send(fresh).catch(() => {})
+    }, 20000)
 
     this.members.set(this.me).catch(() => {})
     this.emit()
@@ -232,6 +240,7 @@ export class GroupHub {
   }
 
   leave() {
+    clearInterval(this.resync)
     this.room?.leave().catch(() => {})
     this.listeners.clear()
     this.msgListeners.clear()
