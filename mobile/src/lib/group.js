@@ -109,6 +109,12 @@ export class GroupHub {
       this.emit()
     })
     room.onUserLeave(() => this.emit())
+    // Diagnostics (visible in `adb logcat -s ReactNativeJS`)
+    const tag = `[hub ${this.group.id.slice(0, 4)}]`
+    room.onPeerJoin(({ peerId }) => console.log(tag, 'peer join', peerId))
+    room.onPeerLeave(({ peerId }) => console.log(tag, 'peer leave', peerId))
+    room.onError((e) => console.log(tag, 'room error', e.code, e.message))
+    this.members.onChange((v, ctx) => console.log(tag, 'member', ctx?.self ? 'self' : 'remote', v?.name, ctx?.online))
     room.getSelf().then((s) => {
       this.selfId = s.userId
       this.emit()
@@ -121,10 +127,12 @@ export class GroupHub {
     this.typingAction = room.makeAction('typing')
 
     this.msgAction.onMessage((m) => {
+      console.log('[hub] msg', m?.name, validMsg(m))
       if (!validMsg(m)) return
       if (this.addMessages([m])) this.msgListeners.forEach((fn) => fn(m))
     })
     this.syncAction.onMessage((list) => {
+      console.log('[hub] sync', Array.isArray(list) ? list.length : typeof list)
       if (Array.isArray(list)) this.addMessages(list.filter(validMsg))
     })
     this.delAction.onMessage((d) => this.removeMessage(d?.ch, d?.id, d?.did))

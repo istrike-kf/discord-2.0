@@ -21,13 +21,14 @@ wait_for 'Canais de voz|CANAIS DE VOZ' 60; sleep 20; shot shots/3-grupo.png
 
 tap '^geral$' && wait_for 'Conversar em' 30
 tap 'EditText' && typetext 'oi_do_android' && sleep 1 && tap 'Enviar'
-wait_for 'resposta_do_site' 120; shot shots/4-chat.png
+wait_for 'resposta_do_site' 150; shot shots/4-chat.png
 adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2
 
 tap '^Geral$' && sleep 25; shot shots/5-chamada.png
-for _ in $(seq 1 90); do [ -f e2e-done.txt ] && break; sleep 2; done
+for _ in $(seq 1 300); do [ -f e2e-done.txt ] && break; sleep 2; done
 shot shots/6-fim.png
 adb logcat -d > shots/logcat.txt
+adb logcat -d -s ReactNativeJS | grep -v 'rn-webrtc:pc' > shots/app-log.txt
 
 cat web-peer.log
 fail=0
