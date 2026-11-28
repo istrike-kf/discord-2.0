@@ -35,6 +35,14 @@ adb shell input keyevent KEYCODE_BACK; sleep 3; shot shots/8-saiu-tela-cheia.png
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 5; shot shots/9-paisagem.png
 adb shell settings put system user_rotation 0; sleep 3
+
+# picture-in-picture: leaving the app while watching a screen
+adb shell input keyevent KEYCODE_HOME; sleep 5; shot shots/10-pip.png
+adb shell dumpsys activity activities > shots/activities.txt
+# the app's task must be in the "pinned" (picture-in-picture) windowing mode
+if grep -B2 -A6 "A=.*app.discord2.istrike" shots/activities.txt | grep -q "pinned"; then echo ok > e2e-pip.txt; else echo fail > e2e-pip.txt; fi
+echo "pip: $(cat e2e-pip.txt)"
+adb shell am start -n $PKG/.MainActivity; sleep 3
 echo 1 > e2e-phone-done.txt
 for _ in $(seq 1 300); do [ -f e2e-done.txt ] && break; sleep 2; done
 shot shots/6-fim.png
@@ -43,7 +51,7 @@ adb logcat -d -s ReactNativeJS | grep -v 'rn-webrtc:pc' > shots/app-log.txt
 
 cat web-peer.log
 fail=0
-for k in online chat chatback voice screen; do
+for k in online chat chatback voice screen pip; do
   r=$(cat e2e-$k.txt 2>/dev/null || echo fail); echo "$k: $r"; [ "$r" = ok ] || fail=1
 done
 adb shell pidof $PKG >/dev/null || { echo "O app fechou sozinho"; fail=1; }

@@ -75,7 +75,7 @@ export default function App() {
   const notify = useCallback((msg) => {
     setToast(msg)
     clearTimeout(notify.t)
-    notify.t = setTimeout(() => setToast(null), 5000)
+    notify.t = setTimeout(() => setToast(null), Math.max(5000, String(msg).length * 70))
   }, [])
 
   // ---------- routing ----------

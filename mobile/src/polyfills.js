@@ -3,7 +3,7 @@ import 'react-native-get-random-values'
 import 'fast-text-encoding'
 import { AppState, NativeModules } from 'react-native'
 import { registerGlobals } from 'react-native-webrtc'
-import { subtle, setPbkdf2 } from './lib/subtle'
+import { subtle, setNativeP256, setPbkdf2 } from './lib/subtle'
 
 registerGlobals()
 
@@ -31,7 +31,18 @@ const fromB64 = (b64) => {
   return out
 }
 // 600k-iteration PBKDF2 runs in Kotlin; JS would take far too long
-setPbkdf2(async (pw, salt, iterations, bytes) => fromB64(await NativeModules.D2Crypto.pbkdf2(toB64(pw), toB64(salt), iterations, bytes)))
+const N = NativeModules.D2Crypto
+setPbkdf2(async (pw, salt, iterations, bytes) => fromB64(await N.pbkdf2(toB64(pw), toB64(salt), iterations, bytes)))
+// P-256 keys, signatures and key agreement run in Kotlin (Android's BoringSSL)
+setNativeP256({
+  generate: async () => {
+    const r = await N.p256Generate()
+    return { d: fromB64(r.d), pub: fromB64(r.pub) }
+  },
+  sign: async (d, msg) => fromB64(await N.p256Sign(toB64(d), toB64(msg))),
+  verify: (pub, sig, msg) => N.p256Verify(toB64(pub), toB64(sig), toB64(msg)),
+  ecdh: async (d, pub) => fromB64(await N.p256Ecdh(toB64(d), toB64(pub))),
+})
 
 if (typeof global.Event === 'undefined') {
   global.Event = class Event {

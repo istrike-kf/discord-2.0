@@ -2,7 +2,9 @@ package app.discord2.istrike
 
 import android.Manifest
 import android.content.Intent
+import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
+import android.util.Rational
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.ActivityCompat
@@ -67,6 +69,44 @@ class D2CallModule(private val ctx: ReactApplicationContext) : ReactContextBaseJ
       } else {
         ctl.show(WindowInsetsCompat.Type.systemBars())
       }
+    }
+  }
+
+  /**
+   * Allow picture-in-picture while someone's screen is on stage. On Android 12+ the
+   * system enters PiP by itself when the user leaves the app.
+   */
+  @ReactMethod
+  fun setPip(enabled: Boolean, width: Int, height: Int) {
+    val activity = ctx.currentActivity ?: return
+    val w = width.coerceAtLeast(1).toDouble()
+    val h = height.coerceAtLeast(1).toDouble()
+    // Android only accepts ratios between 1:2.39 and 2.39:1
+    val ratio = (w / h).coerceIn(1 / 2.39 + 0.01, 2.39 - 0.01)
+    val aspect = Rational((ratio * 1000).toInt(), 1000)
+    MainActivity.pipEnabled = enabled
+    MainActivity.pipAspect = aspect
+    if (Build.VERSION.SDK_INT < 26) return
+    UiThreadUtil.runOnUiThread {
+      try {
+        val b = PictureInPictureParams.Builder().setAspectRatio(aspect)
+        if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(enabled).setSeamlessResizeEnabled(true)
+        activity.setPictureInPictureParams(b.build())
+      } catch (_: Exception) {
+      }
+    }
+  }
+
+  /** "Minimizar" button: enter PiP right now. */
+  @ReactMethod
+  fun enterPip() {
+    val activity = ctx.currentActivity as? MainActivity ?: return
+    UiThreadUtil.runOnUiThread { activity.enterPip() }
+  }
+
+  fun emitPip(active: Boolean) {
+    if (ctx.hasActiveReactInstance()) {
+      ctx.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("D2Pip", Arguments.createMap().apply { putBoolean("active", active) })
     }
   }
 

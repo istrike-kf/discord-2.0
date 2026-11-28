@@ -46,6 +46,14 @@ jobs:
         working-directory: mobile
         run: npm ci
 
+      # Without the private key in Secrets, reuse the same debug key on every build
+      # (kept in the Actions cache) so new versions install over the old one
+      - name: Manter a mesma chave de depuração entre versões
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
       # The private signing key lives only in the repository secrets
       - name: Preparar chave de assinatura
         env:

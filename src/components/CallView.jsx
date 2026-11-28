@@ -85,6 +85,14 @@ export default function CallView({ call, profiles, settings, update, title, link
     try {
       await call.startScreen()
       setGoLive(false)
+      const info = call.getSnapshot().self.screenInfo
+      if (settings.screen.audio && info && !info.audio) {
+        notify(
+          info.surface === 'window'
+            ? 'Compartilhando sem som: o Chrome não captura o som de uma janela. Para mandar o som, escolha "Tela inteira" (Windows) ou uma aba, e ligue "Compartilhar áudio do sistema/da guia" na lista do Chrome.'
+            : 'Compartilhando sem som. Na lista do Chrome, ligue "Compartilhar áudio do sistema" (tela inteira) ou "Compartilhar áudio da guia" (aba).',
+        )
+      }
     } catch (e) {
       if (e?.name !== 'NotAllowedError' && e?.name !== 'AbortError') notify(micError(e))
     }
@@ -218,6 +226,7 @@ function Tile({ t, big, settings, call, onClick, onStopScreen, onSwapScreen }) {
 
       <div className="tile-label">
         {isScreen && <span className="live-badge">AO VIVO</span>}
+        {isScreen && !(t.isSelf ? t.info?.audio : p?.screenAudio) && <span className="chip" title="Essa tela está sendo compartilhada sem som">🔇 sem som</span>}
         <span className="tile-name">
           {isScreen ? (t.isSelf ? 'Sua tela' : `Tela de ${t.name}`) : t.isSelf ? `${t.name} (você)` : t.name}
         </span>

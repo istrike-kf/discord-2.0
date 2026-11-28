@@ -53,6 +53,8 @@ export class Call {
         deafened: !!p.info?.deafened,
         cam: !!p.info?.cam && !!p.streams.cam,
         screen: !!p.info?.screen && !!p.streams.screen,
+        screenAudio: !!p.info?.screenAudio && !!p.streams.screen?.getAudioTracks().length,
+        screenMuted: !!p.screenMuted,
         speaking: p.speaking,
         streams: { ...p.streams },
         volume: p.volume,
@@ -87,6 +89,7 @@ export class Call {
       if (this.ignored.has(peerId)) return
       this.peer(peerId)
       this.status = 'connected'
+      this.error = null
       this.presence.send(this.presenceInfo(), { target: peerId }).catch(() => {})
       this.sendStreamsTo(peerId)
       this.emit()
@@ -108,6 +111,7 @@ export class Call {
 
     room.onError((err) => {
       if (err.code === 'peer-connect-failed') this.error = 'Não deu pra conectar direto com alguém (rede bloqueando). Tente outra rede ou o 4G.'
+      else if (err.code === 'handshake-failed') this.error = 'A conexão com alguém do canal está demorando. Tentando de novo…'
       else if (err.code === 'relay-failed') this.error = 'Sem conexão com os servidores de sinalização. Verifique a internet.'
       else if (err.code !== 'decrypt-failed') this.error = err.message
       this.emit()
@@ -190,9 +194,10 @@ export class Call {
 
   // Remote audio plays by itself in native WebRTC; we control it per track
   applyPlayback(p) {
-    for (const s of Object.values(p.streams)) {
+    for (const [type, s] of Object.entries(p.streams)) {
       for (const t of s.getAudioTracks()) {
-        t.enabled = !this.self.deafened
+        // screen sound can be muted on its own, separately from the voice
+        t.enabled = !this.self.deafened && !(type === 'screen' && p.screenMuted)
         try {
           t._setVolume?.(Math.max(0, Math.min(10, p.volume * 1)))
         } catch {}
@@ -257,6 +262,14 @@ export class Call {
   setSpeaker(on) {
     this.self.speaker = on
     InCallManager.setForceSpeakerphoneOn(on)
+    this.emit()
+  }
+
+  setScreenMuted(id, muted) {
+    const p = this.peers.get(id)
+    if (!p) return
+    p.screenMuted = muted
+    this.applyPlayback(p)
     this.emit()
   }
 

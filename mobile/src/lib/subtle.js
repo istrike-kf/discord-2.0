@@ -16,6 +16,13 @@ export function setPbkdf2(fn) {
   pbkdf2Impl = fn
 }
 
+// Optional native P-256 (much faster than pure JS on phones):
+// { generate() => {d, pub}, sign(d, msg) => sig64, verify(pub, sig64, msg) => bool, ecdh(d, pub) => x32 }
+let native = null
+export function setNativeP256(impl) {
+  native = impl
+}
+
 const SHIM = Symbol('d2-subtle-key')
 
 const u8 = (d) => {
@@ -106,8 +113,10 @@ export const subtle = {
       checkPublic(pub)
       if (j.d) {
         const d = b64u.dec(j.d)
-        const derived = p256.getPublicKey(d, false)
-        if (derived.some((v, i) => v !== pub[i])) throw new Error('jwk d does not match x/y')
+        if (!native) {
+          const derived = p256.getPublicKey(d, false)
+          if (derived.some((v, i) => v !== pub[i])) throw new Error('jwk d does not match x/y')
+        }
         return new ShimKey('private', ecAlgo(algorithm), extractable, usages, { d, pub })
       }
       return new ShimKey('public', ecAlgo(algorithm), true, usages, { pub })
@@ -133,8 +142,12 @@ export const subtle = {
 
   async generateKey(algorithm, extractable, usages) {
     const algo = ecAlgo(algorithm)
-    const d = p256.utils.randomSecretKey()
-    const pub = p256.getPublicKey(d, false)
+    let d, pub
+    if (native) ({ d, pub } = await native.generate())
+    else {
+      d = p256.utils.randomSecretKey()
+      pub = p256.getPublicKey(d, false)
+    }
     const pubUsages = usages.filter((u) => u === 'verify')
     const privUsages = usages.filter((u) => u !== 'verify')
     return {
@@ -148,6 +161,7 @@ export const subtle = {
     if (name === 'ECDSA') {
       if (hashName(algorithm.hash) !== 'SHA-256') throw notSupported('ECDSA hash')
       // WebCrypto returns IEEE P1363 (r||s, 64 bytes)
+      if (native) return out(await native.sign(key[SHIM].d, u8(data)))
       return out(p256.sign(u8(data), key[SHIM].d, { prehash: true, format: 'compact' }))
     }
     if (name === 'HMAC') return out(hmac(sha256, key[SHIM].raw, u8(data)))
@@ -158,6 +172,7 @@ export const subtle = {
     const name = algName(algorithm)
     if (name === 'ECDSA') {
       try {
+        if (native) return await native.verify(key[SHIM].pub, u8(signature), u8(data))
         // Browsers emit high-S signatures too, so accept both
         return p256.verify(u8(signature), u8(data), key[SHIM].pub, { prehash: true, lowS: false, format: 'compact' })
       } catch {
@@ -205,6 +220,7 @@ export const subtle = {
     }
     if (name === 'ECDH') {
       // WebCrypto ECDH returns the x coordinate of the shared point
+      if (native) return out((await native.ecdh(baseKey[SHIM].d, algorithm.public[SHIM].pub)).slice(0, bytes))
       const shared = p256.getSharedSecret(baseKey[SHIM].d, algorithm.public[SHIM].pub, true).slice(1)
       return out(shared.slice(0, bytes))
     }

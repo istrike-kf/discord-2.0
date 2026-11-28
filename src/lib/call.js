@@ -82,6 +82,7 @@ export class Call {
       if (this.ignored.has(peerId)) return
       this.peer(peerId)
       this.status = 'connected'
+      this.error = null
       presence.send(this.presenceInfo(), { target: peerId }).catch(() => {})
       this.sendStreamsTo(peerId)
       this.emit()
@@ -113,6 +114,9 @@ export class Call {
     room.onError((err) => {
       if (err.code === 'peer-connect-failed') {
         this.error = 'Não deu pra conectar direto com alguém da sala (rede bloqueando P2P). Um servidor TURN resolve isso.'
+      } else if (err.code === 'handshake-failed') {
+        // the library keeps retrying; only explain what is happening
+        this.error = 'A conexão com alguém do canal está demorando. Tentando de novo…'
       } else if (err.code === 'decrypt-failed') {
         this.error = 'Alguém tentou entrar com a senha errada.'
       } else if (err.code === 'relay-failed') {

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Modal, NativeModules, Pressable, ScrollView, StatusBar, Text, useWindowDimensions, View } from 'react-native'
+import { DeviceEventEmitter, Modal, NativeModules, Pressable, ScrollView, StatusBar, Text, useWindowDimensions, View } from 'react-native'
 import { RTCView } from 'react-native-webrtc'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Ear, Expand, Headphones, HeadphoneOff, MessageSquare, Mic, MicOff, MonitorUp, MonitorX, PhoneOff, Shrink, SwitchCamera, Video, VideoOff, Volume2 } from 'lucide-react-native'
+import { Ear, Expand, PictureInPicture2, VolumeX, Headphones, HeadphoneOff, MessageSquare, Mic, MicOff, MonitorUp, MonitorX, PhoneOff, Shrink, SwitchCamera, Video, VideoOff, Volume2 } from 'lucide-react-native'
 import { store, useApp, useLive } from '../lib/store'
 import { channelType } from '../lib/group'
 import { C } from '../ui/theme'
@@ -38,10 +38,19 @@ export default function VoiceScreen({ navigation }) {
   const [focus, setFocus] = useState(null) // which shared screen / camera is on the stage
   const [full, setFull] = useState(false) // stage in full screen
   const [person, setPerson] = useState(null)
+  const [pip, setPip] = useState(false) // app is showing as a floating window
+
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('D2Pip', (e) => {
+      setPip(!!e?.active)
+      if (e?.active) setFull(false) // the full screen dialog is not part of the PiP window
+    })
+    return () => sub.remove()
+  }, [])
 
   useLayoutEffect(() => {
-    navigation.setOptions({ title: voice ? `🔊 ${voice.label.split(' / ')[0]}` : 'Chamada', headerShown: !landscape })
-  }, [navigation, voice, landscape])
+    navigation.setOptions({ title: voice ? `🔊 ${voice.label.split(' / ')[0]}` : 'Chamada', headerShown: !landscape && !pip })
+  }, [navigation, voice, landscape, pip])
 
   // Leaving full screen (or this screen) gives rotation back to the phone
   useEffect(() => {
@@ -52,9 +61,16 @@ export default function VoiceScreen({ navigation }) {
     () => () => {
       D2Call?.setImmersive(false)
       D2Call?.setOrientation('auto')
+      D2Call?.setPip(false, 16, 9)
     },
     [],
   )
+
+  // Leaving the app while watching someone's screen turns it into a floating window (PiP)
+  const watching = !!snap && (!!snap.self.screen || snap.peers.some((p) => p.screen))
+  useEffect(() => {
+    D2Call?.setPip(watching, 16, 9)
+  }, [watching])
 
   if (!call || !snap || !voice) {
     return (
@@ -73,7 +89,7 @@ export default function VoiceScreen({ navigation }) {
   // Everything that can go on the stage: shared screens first, then cameras
   const streams = []
   if (self.screen) streams.push({ key: 'screen:self', name: 'Sua tela', stream: self.screen, live: true })
-  for (const p of peers) if (p.screen) streams.push({ key: `screen:${p.id}`, name: `Tela de ${p.name}`, stream: p.streams.screen, live: true })
+  for (const p of peers) if (p.screen) streams.push({ key: `screen:${p.id}`, name: `Tela de ${p.name}`, stream: p.streams.screen, live: true, peerId: p.id, audio: p.screenAudio, muted: p.screenMuted })
   for (const p of peers) if (p.cam) streams.push({ key: `cam:${p.id}`, name: p.name, stream: p.streams.cam })
   if (self.cam) streams.push({ key: 'cam:self', name: 'Sua câmera', stream: self.cam, mirror: self.camFacing !== 'environment' })
   const stage = streams.find((x) => x.key === focus) || streams.find((x) => x.live) || null
@@ -136,7 +152,7 @@ export default function VoiceScreen({ navigation }) {
   )
 
   const stageView = stage ? (
-    <Stage item={stage} onFull={() => setFull(true)} landscape={landscape}>
+    <Stage item={stage} onFull={() => setFull(true)} landscape={landscape} onSound={stage.peerId ? () => call.setScreenMuted(stage.peerId, !stage.muted) : null}>
       {streams.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingTop: 8 }}>
           {streams.map((x) => (
@@ -195,6 +211,14 @@ export default function VoiceScreen({ navigation }) {
     )
   }
 
+  if (pip && stage) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#000' }}>
+        <RTCView streamURL={stage.stream.toURL()} objectFit="contain" mirror={!!stage.mirror} style={{ flex: 1 }} />
+      </View>
+    )
+  }
+
   return (
     <View style={s.screen}>
       {snap.error ? <Text style={{ color: '#fff', backgroundColor: 'rgba(240,71,91,0.3)', padding: 10, margin: 12, borderRadius: 10 }}>{snap.error}</Text> : null}
@@ -228,7 +252,17 @@ export default function VoiceScreen({ navigation }) {
   )
 }
 
-function Stage({ item, onFull, landscape, children }) {
+function SoundBadge({ item, onSound }) {
+  if (!item.peerId) return null
+  if (!item.audio) return <Text style={noSound}>🔇 sem som</Text>
+  return (
+    <Pressable onPress={onSound} hitSlop={8} accessibilityLabel={item.muted ? 'Ligar o som da tela' : 'Desligar o som da tela'} style={soundBtn}>
+      {item.muted ? <VolumeX color={C.red} size={18} /> : <Volume2 color="#fff" size={18} />}
+    </Pressable>
+  )
+}
+
+function Stage({ item, onFull, landscape, onSound, children }) {
   const tap = useTaps(null, onFull)
   return (
     <View style={landscape ? { flex: 1 } : null}>
@@ -239,7 +273,11 @@ function Stage({ item, onFull, landscape, children }) {
           <Text style={{ color: '#fff', fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>
             {item.name}
           </Text>
+          <SoundBadge item={item} onSound={onSound} />
         </View>
+        <Pressable onPress={() => D2Call?.enterPip()} hitSlop={8} accessibilityLabel="Janela flutuante" style={{ position: 'absolute', top: 8, right: 54, width: 38, height: 38, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+          <PictureInPicture2 color="#fff" size={19} />
+        </Pressable>
         <Pressable onPress={onFull} hitSlop={8} accessibilityLabel="Tela cheia" style={{ position: 'absolute', top: 8, right: 8, width: 38, height: 38, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
           <Expand color="#fff" size={20} />
         </Pressable>
@@ -300,5 +338,7 @@ function PersonTile({ t, size, width, height, onPress, onLongPress }) {
   )
 }
 
+const noSound = { color: '#fff', backgroundColor: 'rgba(0,0,0,0.6)', fontSize: 11, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' }
+const soundBtn = { width: 32, height: 32, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }
 const label = { position: 'absolute', left: 8, bottom: 8, right: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }
 const liveBadge = { color: '#fff', backgroundColor: C.red, fontSize: 10, fontWeight: '800', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }
