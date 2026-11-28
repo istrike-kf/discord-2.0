@@ -26,8 +26,9 @@ export function saveGroups(list) {
   } catch {}
 }
 
-export function newChannel(name) {
-  return { id: rand(6), name: name.trim().slice(0, 40) }
+export function newChannel(name, type = 'voice') {
+  const clean = name.trim().slice(0, 40)
+  return { id: rand(6), name: type === 'text' ? clean.toLowerCase().replace(/\s+/g, '-') : clean, type }
 }
 
 export function createGroup(name) {
@@ -36,8 +37,9 @@ export function createGroup(name) {
     secret: rand(24),
     name: name.trim().slice(0, 40),
     channels: [
-      { id: 'geral', name: 'Geral' },
-      { id: 'jogos', name: 'Jogos' },
+      { id: 'chat-geral', name: 'geral', type: 'text' },
+      { id: 'geral', name: 'Geral', type: 'voice' },
+      { id: 'jogos', name: 'Jogos', type: 'voice' },
     ],
     createdAt: Date.now(),
   }

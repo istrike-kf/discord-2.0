@@ -2,6 +2,7 @@ import { joinRoom } from 'trystero'
 import { LevelWatcher, camConstraints, displayMediaOptions, screenVideoConstraints } from './media.js'
 
 import { APP_ID } from './config.js'
+import { deviceId, instanceId } from './identity.js'
 const SPEAKING_DB = -48
 
 /**
@@ -22,6 +23,8 @@ export class Call {
     this.version = 0
     this.snapshot = this.buildSnapshot()
     this.levels = new LevelWatcher(mic.ctx)
+    this.ignored = new Set() // peerIds that are stale copies of someone already here
+    this.onReplaced = null
   }
 
   // ---------- store ----------
@@ -42,6 +45,7 @@ export class Call {
       self: { ...this.self, name: this.settings.name },
       peers: [...this.peers.entries()].map(([id, p]) => ({
         id,
+        did: p.info?.did,
         name: p.info?.name || 'Conectando…',
         muted: !!p.info?.muted,
         deafened: !!p.info?.deafened,
@@ -58,6 +62,7 @@ export class Call {
 
   // ---------- lifecycle ----------
   async join() {
+    this.joinedAt = Date.now()
     const room = joinRoom(
       { appId: APP_ID, password: this.password || undefined, identity: 'none' },
       this.roomId,
@@ -67,11 +72,14 @@ export class Call {
     this.presence = presence
 
     presence.onMessage((info, { peerId }) => {
+      if (this.ignored.has(peerId)) return
       this.peer(peerId).info = info
+      this.dedupe(peerId, info)
       this.emit()
     })
 
     room.onPeerJoin(({ peerId }) => {
+      if (this.ignored.has(peerId)) return
       this.peer(peerId)
       this.status = 'connected'
       presence.send(this.presenceInfo(), { target: peerId }).catch(() => {})
@@ -86,6 +94,7 @@ export class Call {
     })
 
     room.onPeerStream((stream, { peerId, metadata }) => {
+      if (this.ignored.has(peerId)) return
       const type = metadata?.type || 'mic'
       const p = this.peer(peerId)
       p.streams[type] = stream
@@ -114,6 +123,10 @@ export class Call {
       this.emit()
     })
 
+    // Closing the tab/app: leave right away so friends don't keep a "ghost" of us
+    this.onPageHide = () => this.room?.leave().catch(() => {})
+    window.addEventListener('pagehide', this.onPageHide)
+
     this.status = 'waiting'
     this.ticker = setInterval(() => this.tick(), 120)
     this.paramTicker = setInterval(() => this.applySenderParams(), 3000)
@@ -121,6 +134,7 @@ export class Call {
   }
 
   async leave() {
+    window.removeEventListener('pagehide', this.onPageHide)
     clearInterval(this.ticker)
     clearInterval(this.paramTicker)
     this.stopCam()
@@ -131,6 +145,32 @@ export class Call {
     this.emit()
   }
 
+  /**
+   * The same person can show up twice: an old copy that never said goodbye
+   * (app closed, phone killed the tab) or two copies open at once.
+   * Keep only the newest copy of each device.
+   */
+  dedupe(peerId, info) {
+    if (!info?.did) return
+    if (info.did === deviceId) {
+      // Another copy of me (other tab / installed app + browser)
+      this.dropPeer(peerId)
+      if ((info.at || 0) > this.joinedAt) this.onReplaced?.()
+      return
+    }
+    for (const [id, q] of this.peers) {
+      if (id === peerId || q.info?.did !== info.did || q.info.iid === info.iid) continue
+      if ((q.info.at || 0) <= (info.at || 0)) this.dropPeer(id)
+      else this.dropPeer(peerId)
+    }
+  }
+
+  dropPeer(id) {
+    this.ignored.add(id)
+    this.levels.unwatch(id)
+    this.peers.delete(id)
+  }
+
   peer(id) {
     if (!this.peers.has(id)) this.peers.set(id, { info: null, streams: {}, volume: 1, screenVolume: 1, speaking: false })
     return this.peers.get(id)
@@ -138,6 +178,9 @@ export class Call {
 
   presenceInfo() {
     return {
+      did: deviceId,
+      iid: instanceId,
+      at: this.joinedAt,
       name: this.settings.name || 'Sem nome',
       muted: this.self.muted || this.self.deafened,
       deafened: this.self.deafened,

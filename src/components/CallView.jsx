@@ -122,14 +122,6 @@ export default function CallView({ call, settings, update, title, link, linkLabe
         </div>
       </main>
 
-      {/* Remote audio: voice + screen-share sound */}
-      {peers.map((p) => (
-        <div key={p.id} hidden>
-          {p.streams.mic && <RemoteAudio stream={p.streams.mic} volume={p.volume} muted={self.deafened} sinkId={settings.audio.outputId} />}
-          {p.screen && p.screenAudio && <RemoteAudio stream={p.streams.screen} volume={p.screenVolume} muted={self.deafened} sinkId={settings.audio.outputId} />}
-        </div>
-      ))}
-
       <footer className="controls">
         <CtrlBtn on={!self.muted && !self.deafened} onClick={() => call.setMuted(!self.muted)} label={self.muted ? 'Ativar microfone' : 'Silenciar'} icon={self.muted || self.deafened ? <MicOffIcon /> : <MicIcon />} />
         <CtrlBtn on={!self.deafened} onClick={() => call.setDeafened(!self.deafened)} label={self.deafened ? 'Voltar a ouvir' : 'Ensurdecer'} icon={self.deafened ? <HeadOffIcon /> : <HeadIcon />} />
@@ -175,6 +167,24 @@ export default function CallView({ call, settings, update, title, link, linkLabe
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/**
+ * Plays everyone's voice and screen sound. Lives outside CallView so the call
+ * keeps playing while you look at a text channel.
+ */
+export function CallAudio({ call, settings }) {
+  const { self, peers } = useSyncExternalStore(call.subscribe, call.getSnapshot)
+  return (
+    <div hidden>
+      {peers.map((p) => (
+        <div key={p.id}>
+          {p.streams.mic && <RemoteAudio stream={p.streams.mic} volume={p.volume} muted={self.deafened} sinkId={settings.audio.outputId} />}
+          {p.screen && p.screenAudio && <RemoteAudio stream={p.streams.screen} volume={p.screenVolume} muted={self.deafened} sinkId={settings.audio.outputId} />}
+        </div>
+      ))}
     </div>
   )
 }
