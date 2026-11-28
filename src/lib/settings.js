@@ -2,6 +2,7 @@ const KEY = 'd2-settings-v1'
 
 export const DEFAULTS = {
   name: '',
+  profile: { avatar: null, bio: '', status: 'online' },
   audio: {
     inputId: 'default',
     outputId: 'default',
@@ -46,6 +47,7 @@ export function loadSettings() {
     return {
       ...DEFAULTS,
       ...saved,
+      profile: { ...DEFAULTS.profile, ...saved.profile },
       audio: { ...DEFAULTS.audio, ...saved.audio },
       video: { ...DEFAULTS.video, ...saved.video },
       screen: { ...DEFAULTS.screen, ...saved.screen },

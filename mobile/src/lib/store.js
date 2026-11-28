@@ -40,12 +40,20 @@ class AppStore {
   }
 
   // ---------- settings ----------
+  /** What other people see about me. */
+  profile(settings = this.state.settings) {
+    return { name: settings.name, avatar: settings.profile.avatar, bio: settings.profile.bio, status: settings.profile.status }
+  }
+
   updateSettings(fn) {
-    const next = fn(this.state.settings)
+    const prev = this.state.settings
+    const next = fn(prev)
     saveSettings(next)
     this.set({ settings: next })
     this.state.call?.updateSettings(next)
-    if (next.name !== this.state.settings?.name) for (const { hub } of this.hubs.values()) hub.setMe({ name: next.name })
+    if (next.name !== prev?.name || next.profile !== prev?.profile) {
+      for (const { hub } of this.hubs.values()) hub.setMe(this.profile(next))
+    }
   }
 
   // ---------- groups ----------
@@ -79,7 +87,7 @@ class AppStore {
     if (!entry) {
       const g = this.group(gid)
       if (!g) return null
-      const hub = new GroupHub(g, this.state.settings.name, (channels) => this.setGroups((l) => l.map((x) => (x.id === gid ? { ...x, channels } : x))))
+      const hub = new GroupHub(g, this.profile(), (channels) => this.setGroups((l) => l.map((x) => (x.id === gid ? { ...x, channels } : x))))
       hub.join()
       entry = { hub, refs: 0 }
       this.hubs.set(gid, entry)

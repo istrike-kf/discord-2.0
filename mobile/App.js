@@ -7,11 +7,12 @@ import { store, useApp } from './src/lib/store'
 import { C } from './src/ui/theme'
 import { Toast } from './src/ui/kit'
 import WelcomeScreen from './src/screens/WelcomeScreen'
-import HomeScreen, { HomeHeaderRight } from './src/screens/HomeScreen'
+import HomeScreen, { HomeHeaderLeft, HomeHeaderRight } from './src/screens/HomeScreen'
 import GroupScreen from './src/screens/GroupScreen'
 import ChatScreen from './src/screens/ChatScreen'
 import VoiceScreen from './src/screens/VoiceScreen'
 import SettingsScreen from './src/screens/SettingsScreen'
+import ProfileScreen from './src/screens/ProfileScreen'
 
 const Stack = createNativeStackNavigator()
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: C.bg, card: C.bg2, border: C.line, primary: C.accent, text: C.text } }
@@ -53,11 +54,12 @@ export default function App() {
             <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
           ) : (
             <>
-              <Stack.Screen name="Home" component={HomeScreen} options={({ navigation }) => ({ title: 'Discord 2.0', headerRight: () => <HomeHeaderRight navigation={navigation} /> })} />
+              <Stack.Screen name="Home" component={HomeScreen} options={({ navigation }) => ({ title: 'Discord 2.0', headerLeft: () => <HomeHeaderLeft navigation={navigation} />, headerRight: () => <HomeHeaderRight navigation={navigation} /> })} />
               <Stack.Screen name="Group" component={GroupScreen} options={{ title: '' }} />
               <Stack.Screen name="Chat" component={ChatScreen} options={{ title: '' }} />
               <Stack.Screen name="Voice" component={VoiceScreen} options={{ title: 'Chamada' }} />
               <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Configurações' }} />
+              <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Meu perfil' }} />
             </>
           )}
         </Stack.Navigator>

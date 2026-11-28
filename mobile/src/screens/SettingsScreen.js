@@ -1,9 +1,10 @@
-import { Alert, ScrollView, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
+import { ChevronRight } from 'lucide-react-native'
 import { store, useApp } from '../lib/store'
 import { C } from '../ui/theme'
-import { Field, Segmented, Toggle, s } from '../ui/kit'
+import { Avatar, Segmented, STATUS, Toggle, s } from '../ui/kit'
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ navigation }) {
   const { settings } = useApp()
   const set = (part, patch) => store.updateSettings((st) => ({ ...st, [part]: { ...st[part], ...patch } }))
   const a = settings.audio
@@ -11,16 +12,14 @@ export default function SettingsScreen() {
   const sc = settings.screen
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ padding: 16, gap: 22, paddingBottom: 48 }}>
-      <Field
-        label="Seu nome"
-        defaultValue={settings.name}
-        maxLength={32}
-        onEndEditing={(e) => {
-          const name = e.nativeEvent.text.trim()
-          if (name) store.updateSettings((st) => ({ ...st, name }))
-          else Alert.alert('O nome não pode ficar vazio')
-        }}
-      />
+      <Pressable onPress={() => navigation.navigate('Profile')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line }}>
+        <Avatar name={settings.name} uri={settings.profile.avatar} size={52} status={settings.profile.status} ring={C.panel} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: C.text, fontSize: 17, fontWeight: '700' }}>{settings.name}</Text>
+          <Text style={s.hint}>{(STATUS[settings.profile.status] || STATUS.online).label} · Editar perfil</Text>
+        </View>
+        <ChevronRight color={C.muted} size={20} />
+      </Pressable>
 
       <View>
         <Text style={s.label}>Voz</Text>

@@ -1,22 +1,39 @@
 import { useEffect, useRef } from 'react'
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import { C, nameColor } from './theme'
 
-export function Avatar({ name = '?', size = 40, speaking, square }) {
+export const STATUS = {
+  online: { label: 'Disponível', color: C.green },
+  idle: { label: 'Ausente', color: '#f0b232' },
+  dnd: { label: 'Não perturbe', color: C.red },
+}
+
+export function Avatar({ name = '?', size = 40, speaking, square, uri, status, ring = C.bg }) {
+  const r = square ? size * 0.3 : size / 2
+  const dot = Math.max(10, Math.round(size * 0.3))
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: square ? size * 0.3 : size / 2,
-        backgroundColor: nameColor(name),
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: speaking ? 3 : 0,
-        borderColor: C.green,
-      }}
-    >
-      <Text style={{ color: '#fff', fontWeight: '800', fontSize: size * 0.42 }}>{(name || '?').trim().charAt(0).toUpperCase()}</Text>
+    <View style={{ width: size, height: size }}>
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: r,
+          overflow: 'hidden',
+          backgroundColor: nameColor(name),
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {uri ? (
+          <Image source={{ uri }} style={{ width: size, height: size }} resizeMode="cover" />
+        ) : (
+          <Text style={{ color: '#fff', fontWeight: '800', fontSize: size * 0.42 }}>{(name || '?').trim().charAt(0).toUpperCase()}</Text>
+        )}
+      </View>
+      {speaking ? <View pointerEvents="none" style={{ position: 'absolute', top: -3, left: -3, right: -3, bottom: -3, borderRadius: r + 3, borderWidth: 3, borderColor: C.green }} /> : null}
+      {status && STATUS[status] ? (
+        <View style={{ position: 'absolute', right: -2, bottom: -2, width: dot, height: dot, borderRadius: dot / 2, backgroundColor: STATUS[status].color, borderWidth: 2.5, borderColor: ring }} />
+      ) : null}
     </View>
   )
 }

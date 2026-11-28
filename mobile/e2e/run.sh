@@ -26,6 +26,16 @@ shot shots/4-chat.png
 adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2
 
 tap '^Geral$' && sleep 25; shot shots/5-chamada.png
+
+# the site shares its screen: stage, full screen, landscape
+if wait_for 'AO VIVO' 240; then echo ok > e2e-screen.txt; else echo fail > e2e-screen.txt; fi
+sleep 4; shot shots/6-palco.png
+tap 'Tela cheia' 3 && sleep 4 && shot shots/7-tela-cheia.png
+adb shell input keyevent KEYCODE_BACK; sleep 3; shot shots/8-saiu-tela-cheia.png
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1; sleep 5; shot shots/9-paisagem.png
+adb shell settings put system user_rotation 0; sleep 3
+echo 1 > e2e-phone-done.txt
 for _ in $(seq 1 300); do [ -f e2e-done.txt ] && break; sleep 2; done
 shot shots/6-fim.png
 adb logcat -d > shots/logcat.txt
@@ -33,7 +43,7 @@ adb logcat -d -s ReactNativeJS | grep -v 'rn-webrtc:pc' > shots/app-log.txt
 
 cat web-peer.log
 fail=0
-for k in online chat chatback voice; do
+for k in online chat chatback voice screen; do
   r=$(cat e2e-$k.txt 2>/dev/null || echo fail); echo "$k: $r"; [ "$r" = ok ] || fail=1
 done
 adb shell pidof $PKG >/dev/null || { echo "O app fechou sozinho"; fail=1; }

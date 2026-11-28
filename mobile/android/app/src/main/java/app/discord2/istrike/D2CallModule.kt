@@ -2,10 +2,15 @@ package app.discord2.istrike
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -38,6 +43,31 @@ class D2CallModule(private val ctx: ReactApplicationContext) : ReactContextBaseJ
   @ReactMethod
   fun stop() {
     ctx.stopService(Intent(ctx, CallService::class.java))
+  }
+
+  /** "landscape" locks sideways (sensor picks which side), anything else follows the phone. */
+  @ReactMethod
+  fun setOrientation(mode: String) {
+    val activity = ctx.currentActivity ?: return
+    UiThreadUtil.runOnUiThread {
+      activity.requestedOrientation =
+        if (mode == "landscape") ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+  }
+
+  /** Full screen: hide status and navigation bars (swipe from the edge shows them briefly). */
+  @ReactMethod
+  fun setImmersive(on: Boolean) {
+    val activity = ctx.currentActivity ?: return
+    UiThreadUtil.runOnUiThread {
+      val ctl = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+      if (on) {
+        ctl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        ctl.hide(WindowInsetsCompat.Type.systemBars())
+      } else {
+        ctl.show(WindowInsetsCompat.Type.systemBars())
+      }
+    }
   }
 
   @ReactMethod fun addListener(eventName: String) {}

@@ -3,13 +3,14 @@ import { micError } from '../lib/errors.js'
 import { SURFACE_LABEL, supported } from '../lib/media.js'
 import { isNative, nativeCall } from '../lib/native.js'
 import ScreenOptions from './ScreenOptions.jsx'
+import Avatar from './Avatar.jsx'
 import { RemoteAudio, Video } from './Media.jsx'
 import {
   CamIcon, CamOffIcon, ExpandIcon, GearIcon, HeadIcon, HeadOffIcon, LinkIcon,
   MicIcon, MicOffIcon, PhoneOffIcon, ScreenIcon, ScreenOffIcon, VolumeIcon, XIcon,
 } from './Icons.jsx'
 
-export default function CallView({ call, settings, update, title, link, linkLabel = 'Copiar link', headerExtra, onLeave, openSettings, notify }) {
+export default function CallView({ call, profiles, settings, update, title, link, linkLabel = 'Copiar link', headerExtra, onLeave, openSettings, notify }) {
   const snap = useSyncExternalStore(call.subscribe, call.getSnapshot)
   const { self, peers } = snap
   const [focus, setFocus] = useState(null)
@@ -23,12 +24,12 @@ export default function CallView({ call, settings, update, title, link, linkLabe
     for (const p of peers) {
       if (p.screen) list.push({ key: `screen:${p.id}`, kind: 'screen', peer: p, name: p.name, stream: p.streams.screen })
     }
-    list.push({ key: 'user:self', kind: 'user', isSelf: true, name: settings.name, speaking: self.speaking, muted: self.muted || self.deafened, deafened: self.deafened, stream: self.cam })
+    list.push({ key: 'user:self', kind: 'user', isSelf: true, avatar: settings.profile?.avatar, name: settings.name, speaking: self.speaking, muted: self.muted || self.deafened, deafened: self.deafened, stream: self.cam })
     for (const p of peers) {
-      list.push({ key: `user:${p.id}`, kind: 'user', peer: p, name: p.name, speaking: p.speaking, muted: p.muted, deafened: p.deafened, stream: p.cam ? p.streams.cam : null })
+      list.push({ key: `user:${p.id}`, kind: 'user', peer: p, avatar: profiles?.[p.did]?.avatar, name: p.name, speaking: p.speaking, muted: p.muted, deafened: p.deafened, stream: p.cam ? p.streams.cam : null })
     }
     return list
-  }, [self, peers, settings.name])
+  }, [self, peers, settings.name, settings.profile, profiles])
 
   // Auto-focus a screen share when someone starts one
   useEffect(() => {
@@ -201,7 +202,6 @@ function Tile({ t, big, settings, call, onClick, onStopScreen, onSwapScreen }) {
   const ref = useRef(null)
   const isScreen = t.kind === 'screen'
   const p = t.peer
-  const initial = (t.name || '?').trim().charAt(0).toUpperCase()
 
   const fullscreen = (e) => {
     e.stopPropagation()
@@ -213,9 +213,7 @@ function Tile({ t, big, settings, call, onClick, onStopScreen, onSwapScreen }) {
       {t.stream ? (
         <Video stream={t.stream} mirror={!isScreen && t.isSelf && settings.video.mirror} fit={isScreen ? 'contain' : 'cover'} />
       ) : (
-        <div className="avatar" style={{ '--hue': hue(t.name) }}>
-          {initial}
-        </div>
+        <Avatar name={t.name} src={t.avatar} size={big ? 120 : 88} className="tile-avatar" />
       )}
 
       <div className="tile-label">

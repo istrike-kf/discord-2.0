@@ -6,7 +6,7 @@ const fs = require('fs')
 const URL = process.env.SITE_URL || 'https://discord-2-0-livid.vercel.app/'
 const out = (k, v) => fs.writeFileSync(`e2e-${k}.txt`, String(v))
 ;(async () => {
-  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--disable-features=WebRtcHideLocalIpsWithMdns'] })
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--disable-features=WebRtcHideLocalIpsWithMdns', '--auto-select-desktop-capture-source=Entire screen'] })
   const p = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
   await p.goto(URL)
   await p.fill('input[placeholder="Como os outros vão te ver"]', 'Site')
@@ -40,7 +40,15 @@ const out = (k, v) => fs.writeFileSync(`e2e-${k}.txt`, String(v))
   const tiles = await waitText('.tile-name', /Robo/, 240)
   out('voice', tiles && inVoice ? 'ok' : 'fail')
   console.log('call tiles:', tiles)
-  await p.waitForTimeout(8000)
+  // share the screen so the phone can show it on stage / full screen
+  try {
+    await p.click('button[aria-label="Compartilhar tela"]')
+    await p.click('text=Escolher o que compartilhar')
+    console.log('site sharing screen')
+  } catch (e) {
+    console.log('could not share screen', e.message)
+  }
+  for (let i = 0; i < 180 && !fs.existsSync('e2e-phone-done.txt'); i++) await p.waitForTimeout(1000)
   await p.screenshot({ path: 'e2e-site.png' })
   out('done', 1)
   await b.close()

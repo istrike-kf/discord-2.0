@@ -1,12 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import CallView from './CallView.jsx'
 import ChatView from './ChatView.jsx'
+import Avatar from './Avatar.jsx'
+import ProfileCard from './ProfileCard.jsx'
 import { hue } from './Home.jsx'
 import { channelType } from '../lib/group.js'
 import { sounds } from '../lib/sounds.js'
 import {
   ChevronIcon, GearIcon, HashIcon, HeadIcon, HeadOffIcon, HomeIcon, LinkIcon, MenuIcon,
-  MicIcon, MicOffIcon, PhoneOffIcon, PlusIcon, UsersIcon, VolumeIcon, XIcon,
+  MicIcon, MicOffIcon, PencilIcon, PhoneOffIcon, PlusIcon, UsersIcon, VolumeIcon, XIcon,
 } from './Icons.jsx'
 
 const noop = () => () => {}
@@ -21,6 +23,7 @@ export default function GroupView(props) {
   const [adding, setAdding] = useState(null) // 'text' | 'voice' | null
   const [newName, setNewName] = useState('')
   const [menu, setMenu] = useState(false)
+  const [profile, setProfile] = useState(null)
 
   const channels = snap.channels
   const text = channels.filter((c) => channelType(c) === 'text')
@@ -46,6 +49,18 @@ export default function GroupView(props) {
     } catch {
       notify(invite)
     }
+  }
+
+  const showProfile = (m) => setProfile({ ...(snap.profiles?.[m.did] || {}), ...m, online: true })
+  const showProfileByDid = (did, fallbackName) => {
+    const live = snap.members.find((x) => x.did === did)
+    setProfile({ name: fallbackName, ...(snap.profiles?.[did] || {}), ...(live || {}), online: !!live })
+  }
+  const renameChannel = (c) => {
+    const n = prompt(`Novo nome para "${c.name}":`, c.name)
+    if (!n || !n.trim()) return
+    const clean = channelType(c) === 'text' ? n.trim().toLowerCase().replace(/\s+/g, '-').slice(0, 40) : n.trim().slice(0, 40)
+    hub.setChannels(snap.channels.map((x) => (x.id === c.id ? { ...x, name: clean } : x)))
   }
 
   const submitChannel = (e) => {
@@ -133,7 +148,7 @@ export default function GroupView(props) {
           <Section title="Canais de texto" onAdd={() => setAdding('text')} />
           {adding === 'text' && <NewChannel kind="text" value={newName} onChange={setNewName} onSubmit={submitChannel} onCancel={() => setAdding(null)} />}
           {text.map((c) => (
-            <ChannelRow key={c.id} c={c} on={view?.id === c.id} unread={snap.unread[c.id]} icon={<HashIcon width="18" height="18" />} onClick={() => onSelect(c)} canDelete={text.length > 1} onDelete={() => onRemoveChannel(c.id)} />
+            <ChannelRow key={c.id} c={c} on={view?.id === c.id} unread={snap.unread[c.id]} icon={<HashIcon width="18" height="18" />} onClick={() => onSelect(c)} canDelete={text.length > 1} onDelete={() => onRemoveChannel(c.id)} onRename={() => renameChannel(c)} />
           ))}
 
           <Section title="Canais de voz" onAdd={() => setAdding('voice')} />
@@ -149,12 +164,11 @@ export default function GroupView(props) {
                   onClick={() => (voice?.gid === group.id && voice.chId === c.id ? onSelect(c) : onJoinVoice(c))}
                   canDelete={voiceChannels.length > 1 && inside.length === 0}
                   onDelete={() => onRemoveChannel(c.id)}
+                  onRename={() => renameChannel(c)}
                 />
                 {inside.map((m) => (
-                  <div key={m.uid} className={`voice-member ${speaking.has(m.self ? 'self' : m.did) ? 'speaking' : ''}`}>
-                    <span className="member-avatar" style={{ '--hue': hue(m.name) }}>
-                      {(m.name || '?').charAt(0).toUpperCase()}
-                    </span>
+                  <div key={m.uid} className={`voice-member ${speaking.has(m.self ? 'self' : m.did) ? 'speaking' : ''}`} onClick={() => showProfile(m)}>
+                    <Avatar name={m.name} src={m.avatar} size={24} speaking={speaking.has(m.self ? 'self' : m.did)} />
                     <span className="ellipsis grow">{m.name}</span>
                     {m.screen && <span className="live-badge">AO VIVO</span>}
                     {m.muted && <MicOffIcon width="14" height="14" className="tile-icon" />}
@@ -181,10 +195,7 @@ export default function GroupView(props) {
         )}
 
         <div className="user-panel">
-          <span className="member-avatar lg" style={{ '--hue': hue(settings.name) }}>
-            {settings.name.charAt(0).toUpperCase()}
-            {(voiceHub || hub) && <span className="status-dot" />}
-          </span>
+          <Avatar name={settings.name} src={settings.profile.avatar} size={32} status={settings.profile.status} onClick={() => openSettings('perfil')} title="Meu perfil" />
           <div className="grow ellipsis">
             <strong className="ellipsis">{settings.name}</strong>
             <div className="muted small">{call ? (self?.muted || self?.deafened ? 'Microfone desligado' : 'Em chamada') : 'Online'}</div>
@@ -209,6 +220,7 @@ export default function GroupView(props) {
           <ChatView
             hub={hub}
             channel={view}
+            onProfile={showProfileByDid}
             header={
               <header className="main-head">
                 {menuBtn}
@@ -222,6 +234,7 @@ export default function GroupView(props) {
         {view && channelType(view) === 'voice' && call && inThisGroup && voice.chId === view.id && (
           <CallView
             call={call}
+            profiles={snap.profiles}
             settings={settings}
             update={update}
             title={view.name}
@@ -257,7 +270,8 @@ export default function GroupView(props) {
       </main>
 
       {/* ---------- members ---------- */}
-      {showMembers && <MemberList members={snap.members} channels={channels} onClose={() => setShowMembers(false)} />}
+      {showMembers && <MemberList members={snap.members} channels={channels} onClose={() => setShowMembers(false)} onProfile={showProfile} />}
+      <ProfileCard profile={profile} onClose={() => setProfile(null)} />
     </div>
   )
 }
@@ -273,13 +287,16 @@ function Section({ title, onAdd }) {
   )
 }
 
-function ChannelRow({ c, on, unread, icon, onClick, canDelete, onDelete }) {
+function ChannelRow({ c, on, unread, icon, onClick, canDelete, onDelete, onRename }) {
   return (
     <div className={`channel-row ${on ? 'on' : ''} ${unread ? 'unread' : ''}`}>
       <button className="channel-link" onClick={onClick}>
         <span className="channel-icon">{icon}</span>
         <span className="ellipsis grow">{c.name}</span>
         {unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
+      </button>
+      <button className="channel-del" onClick={onRename} aria-label={`Renomear canal ${c.name}`} title="Renomear canal">
+        <PencilIcon width="14" height="14" />
       </button>
       {canDelete && (
         <button className="channel-del" onClick={() => confirm(`Apagar o canal "${c.name}" para todo mundo?`) && onDelete()} aria-label={`Apagar canal ${c.name}`} title="Apagar canal">
@@ -299,21 +316,19 @@ function NewChannel({ kind, value, onChange, onSubmit, onCancel }) {
   )
 }
 
-function MemberList({ members, channels, onClose }) {
+function MemberList({ members, channels, onClose, onProfile }) {
   const inVoice = members.filter((m) => m.channel && channels.some((c) => c.id === m.channel))
   const online = members.filter((m) => !inVoice.includes(m))
   const where = (m) => channels.find((c) => c.id === m.channel)?.name
   const row = (m) => (
-    <div key={m.uid} className="member-row">
-      <span className="member-avatar lg" style={{ '--hue': hue(m.name) }}>
-        {(m.name || '?').charAt(0).toUpperCase()}
-        <span className="status-dot" />
-      </span>
+    <div key={m.uid} className="member-row" onClick={() => onProfile(m)}>
+      <Avatar name={m.name} src={m.avatar} size={32} status={m.status || 'online'} />
       <div className="ellipsis">
         <span className="ellipsis">
           {m.name}
           {m.self && <span className="muted"> (você)</span>}
         </span>
+        {m.bio && !m.channel && <div className="muted small ellipsis">{m.bio}</div>}
         {m.channel && where(m) && (
           <div className="muted small ellipsis">
             🔊 {where(m)}

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { deviceId } from '../lib/identity.js'
 import { hue } from './Home.jsx'
 import { HashIcon, SendIcon, TrashIcon } from './Icons.jsx'
+import Avatar from './Avatar.jsx'
 
 const fmtTime = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 function fmtDay(ts) {
@@ -27,7 +28,7 @@ function Linkified({ text }) {
   )
 }
 
-export default function ChatView({ hub, channel, header }) {
+export default function ChatView({ hub, channel, header, onProfile }) {
   const snap = useSyncExternalStore(hub.subscribe, hub.getSnapshot)
   const list = snap.messages[channel.id] || []
   const typing = (snap.typing[channel.id] || []).filter(Boolean)
@@ -104,14 +105,12 @@ export default function ChatView({ hub, channel, header }) {
                 {grouped ? (
                   <span className="msg-time-side">{fmtTime(m.ts)}</span>
                 ) : (
-                  <span className="msg-avatar" style={{ '--hue': hue(m.name) }}>
-                    {m.name.charAt(0).toUpperCase()}
-                  </span>
+                  <Avatar name={m.name} src={snap.profiles?.[m.did]?.avatar} size={40} onClick={() => onProfile?.(m.did, m.name)} />
                 )}
                 <div className="msg-body">
                   {!grouped && (
                     <div className="msg-head">
-                      <strong style={{ color: `hsl(${hue(m.name)} 70% 72%)` }}>{m.name}</strong>
+                      <strong className="clickable" onClick={() => onProfile?.(m.did, m.name)} style={{ color: `hsl(${hue(m.name)} 70% 72%)` }}>{m.name}</strong>
                       <span className="msg-time">{fmtTime(m.ts)}</span>
                     </div>
                   )}

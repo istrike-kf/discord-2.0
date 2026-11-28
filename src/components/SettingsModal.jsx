@@ -6,8 +6,10 @@ import VolumeMeter from './VolumeMeter.jsx'
 import ScreenOptions, { Toggle } from './ScreenOptions.jsx'
 import { Video } from './Media.jsx'
 import { XIcon } from './Icons.jsx'
+import Avatar, { STATUS } from './Avatar.jsx'
 
 const TABS = [
+  { id: 'perfil', label: 'Meu perfil' },
   { id: 'voz', label: 'Voz e áudio' },
   { id: 'camera', label: 'Câmera' },
   { id: 'tela', label: 'Compartilhar tela' },
@@ -39,6 +41,7 @@ export default function SettingsModal({ tab, setTab, settings, update, devices, 
           <button className="icon-btn close" onClick={onClose} aria-label="Fechar">
             <XIcon />
           </button>
+          {tab === 'perfil' && <ProfileTab settings={settings} update={update} notify={notify} />}
           {tab === 'voz' && <VoiceTab {...{ settings, update, devices, getMic, micRef, notify }} />}
           {tab === 'camera' && <CameraTab {...{ settings, update, devices, refreshDevices, call, snap, notify }} />}
           {tab === 'tela' && (
@@ -52,6 +55,83 @@ export default function SettingsModal({ tab, setTab, settings, update, devices, 
           )}
         </section>
       </div>
+    </div>
+  )
+}
+
+// Shrinks a picked photo to a small square JPEG that fits in the shared profile (~16 KB limit)
+async function toAvatar(file) {
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image()
+    i.onload = () => resolve(i)
+    i.onerror = () => reject(new Error('Não consegui abrir essa imagem.'))
+    i.src = URL.createObjectURL(file)
+  })
+  for (const [size, q] of [[128, 0.8], [112, 0.7], [96, 0.6], [72, 0.55]]) {
+    const c = document.createElement('canvas')
+    c.width = c.height = size
+    const side = Math.min(img.naturalWidth, img.naturalHeight)
+    c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size)
+    const url = c.toDataURL('image/jpeg', q)
+    if (url.length <= 14000) return url
+  }
+  throw new Error('Essa imagem ficou grande demais. Tente outra.')
+}
+
+function ProfileTab({ settings, update, notify }) {
+  const p = settings.profile
+  const [name, setName] = useState(settings.name)
+  const [bio, setBio] = useState(p.bio)
+  const set = (patch) => update((st) => ({ ...st, profile: { ...st.profile, ...patch } }))
+  const pick = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      set({ avatar: await toAvatar(file) })
+    } catch (err) {
+      notify(err.message)
+    }
+  }
+  const saveName = () => {
+    const n = name.trim().slice(0, 32)
+    if (!n) return setName(settings.name)
+    if (n !== settings.name) update((st) => ({ ...st, name: n }))
+  }
+  return (
+    <div className="stack">
+      <h3>Meu perfil</h3>
+      <div className="profile-edit">
+        <label className="profile-edit-avatar" title="Trocar foto">
+          <Avatar name={settings.name} src={p.avatar} size={96} status={p.status} />
+          <input type="file" accept="image/*" onChange={pick} hidden />
+          <span className="chip">Trocar foto</span>
+        </label>
+        {p.avatar && (
+          <button className="btn ghost sm" onClick={() => set({ avatar: null })}>
+            Remover foto
+          </button>
+        )}
+      </div>
+      <label className="field">
+        <span>Nome</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} maxLength={32} />
+      </label>
+      <label className="field">
+        <span>Sobre mim · {bio.length}/190</span>
+        <textarea className="textarea" rows={3} value={bio} maxLength={190} placeholder="Fale um pouco de você" onChange={(e) => setBio(e.target.value)} onBlur={() => bio !== p.bio && set({ bio })} />
+      </label>
+      <div className="field">
+        <span>Status</span>
+        <div className="segmented">
+          {Object.entries(STATUS).map(([k, st]) => (
+            <button key={k} type="button" className={p.status === k ? 'on' : ''} onClick={() => set({ status: k })}>
+              <span className="status-swatch" style={{ background: st.color }} /> {st.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <small className="muted">Sua foto, nome, "sobre mim" e status aparecem para as pessoas dos seus grupos, no site e no app.</small>
     </div>
   )
 }

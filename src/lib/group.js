@@ -41,16 +41,18 @@ const validMsg = (m) =>
  * browser and exchanged when people meet online.
  */
 export class GroupHub {
-  constructor(group, name, onChannels) {
+  constructor(group, profile, onChannels) {
+    const pr = typeof profile === 'string' ? { name: profile } : profile || {}
     this.group = group
     this.onChannels = onChannels
     this.joinedAt = Date.now()
-    this.me = { name: name || 'Sem nome', did: deviceId, iid: instanceId, at: this.joinedAt, channel: null, muted: false, deafened: false, cam: false, screen: false }
+    this.me = { name: pr.name || 'Sem nome', avatar: pr.avatar || null, bio: pr.bio || '', status: pr.status || 'online', did: deviceId, iid: instanceId, at: this.joinedAt, channel: null, muted: false, deafened: false, cam: false, screen: false }
     this.listeners = new Set()
     this.msgListeners = new Set()
     this.selfId = null
     this.messages = load(chatKey(group.id), {}) // { [channelId]: Message[] }
     this.read = load(readKey(group.id), {}) // { [channelId]: timestamp }
+    this.profiles = load(`d2-profiles-${group.id}`, {}) // { [deviceId]: { name, avatar, bio, status } } — people seen before
     this.typing = {} // { [channelId]: { [did]: { name, until } } }
     this.snapshot = this.build([])
   }
@@ -79,7 +81,7 @@ export class GroupHub {
     for (const [ch, who] of Object.entries(this.typing)) {
       typing[ch] = Object.values(who).filter((t) => t.until > now).map((t) => t.name)
     }
-    return { members, channels, messages: this.messages, unread, typing }
+    return { members, channels, messages: this.messages, unread, typing, profiles: this.profiles }
   }
 
   emit() {
@@ -101,14 +103,29 @@ export class GroupHub {
       members = [...byDevice.values()]
       if (this.selfId && !members.some((m) => m.self)) members.push({ uid: this.selfId, ...this.me, self: true })
     }
+    this.rememberProfiles(members)
     this.snapshot = this.build(members)
     this.listeners.forEach((fn) => fn())
+  }
+
+  rememberProfiles(members) {
+    let changed = false
+    for (const m of members) {
+      if (!m.did) continue
+      const prev = this.profiles[m.did]
+      const next = { name: String(m.name || '?').slice(0, 40), avatar: typeof m.avatar === 'string' && m.avatar.startsWith('data:image/') ? m.avatar : null, bio: String(m.bio || '').slice(0, 190), status: m.status || 'online' }
+      if (!prev || prev.name !== next.name || prev.avatar !== next.avatar || prev.bio !== next.bio || prev.status !== next.status) {
+        this.profiles = { ...this.profiles, [m.did]: next }
+        changed = true
+      }
+    }
+    if (changed) save(`d2-profiles-${this.group.id}`, this.profiles)
   }
 
   join() {
     const room = joinRoom({ appId: APP_ID, password: this.group.secret, identity: 'none' }, `g:${this.group.id}`)
     this.room = room
-    this.members = room.makeUserState('member', this.me)
+    this.members = room.makeUserState('member', this.me, { maxBytes: 32768 })
     this.channels = room.makeState('channels', this.group.channels)
     this.members.onChange(() => this.emit())
     this.channels.onChange((list) => {

@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { Alert, AppState, FlatList, KeyboardAvoidingView, Linking, Pressable, Text, TextInput, View } from 'react-native'
 import { useHeaderHeight } from '@react-navigation/elements'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import ProfileSheet from '../ui/ProfileSheet'
 import { SendHorizontal } from 'lucide-react-native'
 import { store, useLive } from '../lib/store'
 import { C, nameColor } from '../ui/theme'
@@ -33,6 +35,8 @@ export default function ChatScreen({ navigation, route }) {
   const snap = useLive(hub)
   const [text, setText] = useState('')
   const headerHeight = useHeaderHeight()
+  const insets = useSafeAreaInsets()
+  const [profile, setProfile] = useState(null)
 
   useEffect(() => {
     setHub(store.acquireHub(gid))
@@ -77,6 +81,11 @@ export default function ChatScreen({ navigation, route }) {
     setText('')
   }
 
+  const openProfile = (m) => {
+    const live = snap?.members.find((x) => x.did === m.did)
+    setProfile({ name: m.name, ...(snap?.profiles?.[m.did] || {}), ...(live || {}), online: !!live })
+  }
+
   const remove = (m) =>
     Alert.alert('Apagar mensagem', 'Apagar esta mensagem para todo mundo?', [
       { text: 'Cancelar', style: 'cancel' },
@@ -107,11 +116,17 @@ export default function ChatScreen({ navigation, route }) {
               android_ripple={{ color: 'rgba(255,255,255,0.05)' }}
               style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: grouped ? 2 : 12 }}
             >
-              <View style={{ width: 40 }}>{!grouped && <Avatar name={m.name} size={40} />}</View>
+              <View style={{ width: 40 }}>
+                {!grouped && (
+                  <Pressable onPress={() => openProfile(m)} hitSlop={6}>
+                    <Avatar name={m.name} uri={snap?.profiles?.[m.did]?.avatar} size={40} />
+                  </Pressable>
+                )}
+              </View>
               <View style={{ flex: 1 }}>
                 {!grouped && (
                   <Text style={{ marginBottom: 2 }}>
-                    <Text style={{ color: nameColor(m.name).replace('45%)', '72%)'), fontWeight: '700', fontSize: 15 }}>{m.name}</Text>
+                    <Text onPress={() => openProfile(m)} style={{ color: nameColor(m.name).replace('45%)', '72%)'), fontWeight: '700', fontSize: 15 }}>{m.name}</Text>
                     <Text style={{ color: C.muted, fontSize: 12 }}>  {time(m.ts)}</Text>
                   </Text>
                 )}
@@ -134,7 +149,7 @@ export default function ChatScreen({ navigation, route }) {
       <Text style={{ color: C.muted, fontSize: 12.5, paddingHorizontal: 18, height: 18 }}>
         {typing.length === 1 ? `${typing[0]} está digitando…` : typing.length > 1 ? `${typing.join(', ')} estão digitando…` : ''}
       </Text>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, margin: 10, marginTop: 4, paddingLeft: 14, paddingRight: 6, paddingVertical: 6, backgroundColor: C.panel2, borderRadius: 22 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, margin: 10, marginTop: 4, marginBottom: Math.max(10, insets.bottom), marginLeft: 10 + insets.left, marginRight: 10 + insets.right, paddingLeft: 14, paddingRight: 6, paddingVertical: 6, backgroundColor: C.panel2, borderRadius: 22 }}>
         <TextInput
           value={text}
           onChangeText={(t) => {
@@ -152,6 +167,7 @@ export default function ChatScreen({ navigation, route }) {
         </Pressable>
       </View>
       <VoiceBar navigation={navigation} />
+      <ProfileSheet profile={profile} onClose={() => setProfile(null)} />
     </KeyboardAvoidingView>
   )
 }

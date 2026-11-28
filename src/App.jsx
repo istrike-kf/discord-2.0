@@ -25,6 +25,9 @@ function parseRoute() {
   return { page: 'home' }
 }
 
+// What other people see about me
+const profileOf = (st) => ({ name: st.name, avatar: st.profile.avatar, bio: st.profile.bio, status: st.profile.status })
+
 const go = (hash) => {
   if (location.hash !== hash) location.hash = hash
 }
@@ -217,7 +220,7 @@ export default function App() {
       if (hubs.has(gid)) continue
       const g = groupsRef.current.find((x) => x.id === gid)
       if (!g) continue
-      const h = new GroupHub(g, settingsRef.current.name, (channels) => updateGroups((list) => list.map((x) => (x.id === gid ? { ...x, channels } : x))))
+      const h = new GroupHub(g, profileOf(settingsRef.current), (channels) => updateGroups((list) => list.map((x) => (x.id === gid ? { ...x, channels } : x))))
       h.join()
       h.onMessage((m) => {
         const r = routeRef.current
@@ -241,8 +244,8 @@ export default function App() {
   const voiceHub = voiceGid ? hubsRef.current.get(voiceGid) : null
 
   useEffect(() => {
-    for (const h of hubsRef.current.values()) h.setMe({ name: settings.name })
-  }, [settings.name, hub, voiceHub])
+    for (const h of hubsRef.current.values()) h.setMe(profileOf(settings))
+  }, [settings.name, settings.profile, hub, voiceHub]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Mirror call state (mute, camera, screen) into the group presence
   useEffect(() => {

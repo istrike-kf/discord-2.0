@@ -37,7 +37,17 @@ export default function HomeScreen({ navigation }) {
         contentContainerStyle={{ padding: 16, gap: 10 }}
         ListHeaderComponent={
           <View style={{ gap: 6, marginBottom: 8 }}>
-            <Text style={{ color: C.text, fontSize: 26, fontWeight: '800' }}>Olá, {settings.name}</Text>
+            <Pressable onPress={() => navigation.navigate('Profile')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 6 }}>
+              <Avatar name={settings.name} uri={settings.profile.avatar} size={56} status={settings.profile.status} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: C.text, fontSize: 24, fontWeight: '800' }} numberOfLines={1}>
+                  Olá, {settings.name}
+                </Text>
+                <Text style={s.hint} numberOfLines={1}>
+                  {settings.profile.bio || 'Toque para editar seu perfil'}
+                </Text>
+              </View>
+            </Pressable>
             <Text style={{ color: C.muted }}>Seus grupos</Text>
           </View>
         }
@@ -86,6 +96,15 @@ export default function HomeScreen({ navigation }) {
         </KeyboardAvoidingView>
       </Modal>
     </View>
+  )
+}
+
+export function HomeHeaderLeft({ navigation }) {
+  const { settings } = useApp()
+  return (
+    <Pressable onPress={() => navigation.navigate('Profile')} hitSlop={10} style={{ marginRight: 12 }} accessibilityLabel="Meu perfil">
+      <Avatar name={settings.name} uri={settings.profile.avatar} size={32} status={settings.profile.status} ring={C.bg2} />
+    </Pressable>
   )
 }
 
