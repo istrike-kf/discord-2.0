@@ -2,9 +2,11 @@ import { joinRoom } from 'trystero'
 import { RTCPeerConnection, mediaDevices } from 'react-native-webrtc'
 import InCallManager from 'react-native-incall-manager'
 import { APP_ID } from './config'
+import { safePeerConnection } from './sdpfix'
 import { deviceId as getDeviceId, instanceId } from './identity'
 import { RES } from './settings'
 
+const SafePC = safePeerConnection(RTCPeerConnection)
 const SPEAKING_LEVEL = 0.02 // WebRTC audioLevel is linear 0..1
 
 /**
@@ -74,7 +76,7 @@ export class Call {
     InCallManager.setKeepScreenOn(true)
 
     this.joinedAt = Date.now()
-    const room = joinRoom({ appId: APP_ID, password: this.password || undefined, identity: 'none', rtcPolyfill: RTCPeerConnection }, this.roomId)
+    const room = joinRoom({ appId: APP_ID, password: this.password || undefined, identity: 'none', rtcPolyfill: SafePC }, this.roomId)
     this.room = room
     this.presence = room.makeAction('presence')
 
@@ -113,7 +115,7 @@ export class Call {
       if (err.code === 'peer-connect-failed') this.error = 'Não deu pra conectar direto com alguém (rede bloqueando). Tente outra rede ou o 4G.'
       else if (err.code === 'handshake-failed') this.error = 'A conexão com alguém do canal está demorando. Tentando de novo…'
       else if (err.code === 'relay-failed') this.error = 'Sem conexão com os servidores de sinalização. Verifique a internet.'
-      else if (err.code !== 'decrypt-failed') this.error = err.message
+      else if (err.code !== 'decrypt-failed') this.error = /sdp|description/i.test(err.message || '') ? 'Deu um problema ao combinar o áudio com alguém do canal. Saia e entre de novo.' : err.message
       this.emit()
     })
 

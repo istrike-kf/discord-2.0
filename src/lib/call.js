@@ -1,4 +1,7 @@
 import { joinRoom } from 'trystero'
+import { safePeerConnection } from './sdpfix.js'
+
+const SafePC = typeof RTCPeerConnection !== 'undefined' ? safePeerConnection(RTCPeerConnection) : undefined
 import { LevelWatcher, camConstraints, displayMediaOptions, screenVideoConstraints } from './media.js'
 
 import { APP_ID } from './config.js'
@@ -64,7 +67,7 @@ export class Call {
   async join() {
     this.joinedAt = Date.now()
     const room = joinRoom(
-      { appId: APP_ID, password: this.password || undefined, identity: 'none' },
+      { appId: APP_ID, password: this.password || undefined, identity: 'none', rtcPolyfill: SafePC },
       this.roomId,
     )
     this.room = room
@@ -122,7 +125,7 @@ export class Call {
       } else if (err.code === 'relay-failed') {
         this.error = 'Não consegui falar com os servidores de sinalização. Verifique sua internet.'
       } else {
-        this.error = err.message
+        this.error = /sdp|description/i.test(err.message || '') ? 'Deu um problema ao combinar o áudio com alguém do canal. Saia e entre de novo.' : err.message
       }
       this.emit()
     })
